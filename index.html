@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="neobrutal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="RankIt — Prioritize your tasks scientifically by comparing them head-to-head with a live matrix." />
-  <meta name="theme-color" content="#faf9f6" />
+  <meta name="description" content="RankIt — Prioritize your tasks scientifically by comparing them head-to-head with a live right-triangle matrix." />
+  <meta name="theme-color" content="#fffdf5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>RankIt — Pairwise Task Prioritizer</title>
@@ -15,18 +15,22 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-mark" aria-hidden="true">▲</span>
       <div>
         <h1>RankIt</h1>
-        <p class="subtitle">Compare 1-on-1. Focus on what matters.</p>
+        <p class="subtitle">Compare 1-on-1. Watch the triangle fill.</p>
       </div>
     </div>
-    <label class="theme-picker" aria-label="Choose theme">
+    <label class="theme-picker" aria-label="Choose design language">
       <select id="theme-select">
-        <option value="light">Minimal Light</option>
-        <option value="dark">Minimal Dark</option>
-        <option value="playful">Playful VS</option>
-        <option value="swiss">Swiss Editorial</option>
+        <option value="neobrutal">Neo-Brutalism</option>
+        <option value="glass">Glassmorphism</option>
+        <option value="linear">Linear Dark</option>
+        <option value="cyberpunk">Cyberpunk HUD</option>
+        <option value="bauhaus">Bauhaus Primary</option>
+        <option value="editorial">Warm Editorial</option>
+        <option value="neumorph">Soft Neumorphism</option>
+        <option value="arcade">Retro Arcade</option>
       </select>
     </label>
   </header>
@@ -52,7 +56,7 @@
         <ul id="task-list" class="task-list" aria-label="Task list"></ul>
 
         <div id="empty-state" class="empty-state">
-          Add at least <strong>2 tasks</strong> to start ranking them head-to-head.
+          Add at least <strong>2 tasks</strong> to build your triangle and start ranking.
         </div>
 
         <div class="actions-bar">
@@ -123,19 +127,19 @@
       </div>
     </section>
 
-    <!-- LIVE MATRIX PANEL -->
-    <section id="matrix-section" class="panel matrix-panel hidden" aria-label="Live prioritization matrix">
+    <!-- LIVE RIGHT-TRIANGLE MATRIX PANEL -->
+    <section id="matrix-section" class="panel matrix-panel hidden" aria-label="Live right-triangle matrix">
       <div class="matrix-header">
         <div>
-          <h2>Live Matrix</h2>
-          <p class="muted small">Row beats column (✓) · updates in real time</p>
+          <h2>Matchup Triangle</h2>
+          <p class="muted small">Diagonal = tasks &amp; wins · Cells = head-to-head winners</p>
         </div>
         <button id="btn-toggle-matrix" type="button" class="btn btn-ghost btn-sm" aria-expanded="true">
           Hide
         </button>
       </div>
-      <div id="matrix-body" class="matrix-scroll">
-        <table id="matrix-table" class="matrix-table"></table>
+      <div id="matrix-body" class="triangle-scroll">
+        <div id="triangle-grid" class="triangle-grid" role="grid"></div>
       </div>
     </section>
   </main>

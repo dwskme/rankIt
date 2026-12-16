@@ -1,7 +1,11 @@
 import { pairKey, generatePairs, computeResults, formatResultsText } from './rank.js';
 
 const STORAGE_KEY = 'rankit_state_v1';
-const THEME_KEY = 'rankit_theme_v1';
+const THEME_KEY = 'rankit_theme_v2';
+const VALID_THEMES = new Set([
+  'neobrutal', 'glass', 'linear', 'cyberpunk',
+  'bauhaus', 'editorial', 'neumorph', 'arcade',
+]);
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,7 +42,7 @@ const els = {
   btnEditAfter: $('btn-edit-after'),
   matrixSection: $('matrix-section'),
   matrixBody: $('matrix-body'),
-  matrixTable: $('matrix-table'),
+  triangleGrid: $('triangle-grid'),
   btnToggleMatrix: $('btn-toggle-matrix'),
   toast: $('toast'),
 };
@@ -49,7 +53,7 @@ function defaultState() {
     mode: 'setup', // 'setup' | 'compare' | 'results'
     votes: {},     // { "i-j": winnerIndex }
     history: [],   // array of pairKeys in order voted (for Undo)
-    showMatrix: window.innerWidth >= 860,
+    showMatrix: true,
   };
 }
 
@@ -78,16 +82,16 @@ function saveState() {
 
 function initTheme() {
   const saved = localStorage.getItem(THEME_KEY);
-  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const theme = saved || (systemDark ? 'dark' : 'light');
+  const theme = saved && VALID_THEMES.has(saved) ? saved : 'neobrutal';
   applyTheme(theme, false);
 }
 
 function applyTheme(theme, persist = true) {
-  document.documentElement.setAttribute('data-theme', theme);
-  els.themeSelect.value = theme;
+  const safeTheme = VALID_THEMES.has(theme) ? theme : 'neobrutal';
+  document.documentElement.setAttribute('data-theme', safeTheme);
+  els.themeSelect.value = safeTheme;
   if (persist) {
-    try { localStorage.setItem(THEME_KEY, theme); } catch {}
+    try { localStorage.setItem(THEME_KEY, safeTheme); } catch {}
   }
 }
 
@@ -115,7 +119,6 @@ function render() {
   const count = state.tasks.length;
   const totalPairs = (count * (count - 1)) / 2;
 
-  // Guard against invalid mode if tasks were edited/removed
   if (count < 2 && state.mode !== 'setup') state.mode = 'setup';
 
   els.viewSetup.classList.toggle('hidden', state.mode !== 'setup');
@@ -125,7 +128,7 @@ function render() {
   renderSetup(count, totalPairs);
   if (state.mode === 'compare') renderCompare(totalPairs);
   if (state.mode === 'results') renderResults(totalPairs);
-  renderMatrix(count);
+  renderTriangle(count);
 
   saveState();
 }
@@ -229,7 +232,12 @@ function renderResults(totalPairs) {
   });
 }
 
-function renderMatrix(count) {
+/**
+ * Lower-triangular right-triangle matrix:
+ * - Diagonal (r === c) holds each task and its live win count.
+ * - Below diagonal (c < r) holds each unique matchup (tasks[c] vs tasks[r]).
+ */
+function renderTriangle(count) {
   const visible = count >= 2;
   els.matrixSection.classList.toggle('hidden', !visible);
   els.layout.classList.toggle('has-matrix', visible);
@@ -247,63 +255,67 @@ function renderMatrix(count) {
     if (winner === a || winner === b) wins[winner] += 1;
   }
 
-  const thead = document.createElement('thead');
-  const headRow = document.createElement('tr');
-  headRow.appendChild(document.createElement('th'));
-  state.tasks.forEach((t, i) => {
-    const th = document.createElement('th');
-    th.textContent = `T${i + 1}`;
-    th.title = t;
-    headRow.appendChild(th);
-  });
-  const winTh = document.createElement('th');
-  winTh.textContent = 'Wins';
-  headRow.appendChild(winTh);
-  thead.appendChild(headRow);
+  els.triangleGrid.style.gridTemplateColumns = `repeat(${count}, minmax(78px, 1fr))`;
+  const frag = document.createDocumentFragment();
 
-  const tbody = document.createElement('tbody');
-  state.tasks.forEach((t, r) => {
-    const tr = document.createElement('tr');
-    const rowTh = document.createElement('th');
-    rowTh.textContent = `T${r + 1}`;
-    rowTh.title = t;
-    tr.appendChild(rowTh);
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c <= r; c++) {
+      const cell = document.createElement('div');
+      cell.style.gridRow = String(r + 1);
+      cell.style.gridColumn = String(c + 1);
 
-    for (let c = 0; c < count; c++) {
-      const td = document.createElement('td');
       if (r === c) {
-        td.className = 'diag';
-        td.textContent = '—';
+        cell.className = 'tri-cell tri-diag';
+        cell.title = `${state.tasks[r]} — ${wins[r]} ${wins[r] === 1 ? 'win' : 'wins'}`;
+
+        const label = document.createElement('span');
+        label.className = 'tri-diag-label';
+        label.textContent = state.tasks[r];
+
+        const score = document.createElement('span');
+        score.className = 'tri-diag-wins';
+        score.textContent = `T${r + 1} · ${wins[r]}W`;
+
+        cell.append(label, score);
       } else {
-        const key = pairKey(r, c);
+        // Unique matchup between column task c and row task r (always c < r)
+        const key = pairKey(c, r);
         const winner = state.votes[key];
-        const isActive =
-          activePair && ((activePair[0] === r && activePair[1] === c) || (activePair[0] === c && activePair[1] === r));
+        const isActive = activePair && activePair[0] === c && activePair[1] === r;
+
+        cell.className = 'tri-cell tri-match';
+        cell.title = `${state.tasks[c]} vs ${state.tasks[r]}`;
 
         if (isActive) {
-          td.className = 'cell-active';
-          td.textContent = '?';
-        } else if (winner === r) {
-          td.className = 'cell-win';
-          td.textContent = '✓';
-        } else if (winner === c) {
-          td.textContent = '·';
+          cell.classList.add('tri-active');
+          const vs = document.createElement('span');
+          vs.textContent = 'VS';
+          const pair = document.createElement('span');
+          pair.className = 'tri-dir';
+          pair.textContent = `T${c + 1}×T${r + 1}`;
+          cell.append(vs, pair);
+        } else if (winner !== undefined) {
+          cell.classList.add('tri-voted');
+          const name = document.createElement('span');
+          name.className = 'tri-winner-name';
+          name.textContent = state.tasks[winner];
+          const dir = document.createElement('span');
+          dir.className = 'tri-dir';
+          dir.textContent = winner === c ? `↑ T${c + 1}` : `→ T${r + 1}`;
+          cell.append(name, dir);
         } else {
-          td.textContent = '';
+          const pending = document.createElement('span');
+          pending.className = 'tri-dir';
+          pending.textContent = `T${c + 1}×T${r + 1}`;
+          cell.append(pending);
         }
       }
-      tr.appendChild(td);
+
+      frag.appendChild(cell);
     }
+  }
 
-    const scoreTd = document.createElement('td');
-    scoreTd.className = 'score-col';
-    scoreTd.textContent = String(wins[r]);
-    tr.appendChild(scoreTd);
-
-    tbody.appendChild(tr);
-  });
-
-  els.matrixTable.replaceChildren(thead, tbody);
+  els.triangleGrid.replaceChildren(frag);
 }
 
 function vote(side) {
@@ -390,7 +402,6 @@ els.btnToggleMatrix.addEventListener('click', () => {
   render();
 });
 
-// Keyboard shortcuts during comparison
 document.addEventListener('keydown', (e) => {
   if (state.mode !== 'compare') return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
