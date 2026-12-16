@@ -21,18 +21,23 @@
         <p class="subtitle">Compare 1-on-1. Watch the triangle fill.</p>
       </div>
     </div>
-    <label class="theme-picker" aria-label="Choose design language">
-      <select id="theme-select">
-        <option value="neobrutal">Neo-Brutalism</option>
-        <option value="glass">Glassmorphism</option>
-        <option value="linear">Linear Dark</option>
-        <option value="cyberpunk">Cyberpunk HUD</option>
-        <option value="bauhaus">Bauhaus Primary</option>
-        <option value="editorial">Warm Editorial</option>
-        <option value="neumorph">Soft Neumorphism</option>
-        <option value="arcade">Retro Arcade</option>
-      </select>
-    </label>
+    <details id="theme-menu" class="theme-menu">
+      <summary class="theme-trigger" aria-label="Choose design language">
+        <span class="theme-dot" id="theme-dot" aria-hidden="true"></span>
+        <span id="theme-label">Neo-Brutalism</span>
+        <span class="theme-caret" aria-hidden="true">▾</span>
+      </summary>
+      <div class="theme-popover" role="menu" id="theme-options">
+        <button type="button" class="theme-opt" data-value="neobrutal" role="menuitem"><span class="swatch" style="background:#ff5757"></span>Neo-Brutalism</button>
+        <button type="button" class="theme-opt" data-value="glass" role="menuitem"><span class="swatch" style="background:#818cf8"></span>Glassmorphism</button>
+        <button type="button" class="theme-opt" data-value="linear" role="menuitem"><span class="swatch" style="background:#5e6ad2"></span>Linear Dark</button>
+        <button type="button" class="theme-opt" data-value="cyberpunk" role="menuitem"><span class="swatch" style="background:#00f0ff"></span>Cyberpunk HUD</button>
+        <button type="button" class="theme-opt" data-value="bauhaus" role="menuitem"><span class="swatch" style="background:#f5c518"></span>Bauhaus Primary</button>
+        <button type="button" class="theme-opt" data-value="editorial" role="menuitem"><span class="swatch" style="background:#9c4a2f"></span>Warm Editorial</button>
+        <button type="button" class="theme-opt" data-value="neumorph" role="menuitem"><span class="swatch" style="background:#4f46e5"></span>Soft Neumorphism</button>
+        <button type="button" class="theme-opt" data-value="arcade" role="menuitem"><span class="swatch" style="background:#22c55e"></span>Retro Arcade</button>
+      </div>
+    </details>
   </header>
 
   <main class="layout">
@@ -85,7 +90,6 @@
 
         <div class="matchup">
           <button id="card-left" type="button" class="choice-card">
-            <span class="choice-tag" id="tag-left">T1</span>
             <span class="choice-text" id="text-left"></span>
             <span class="choice-hint">Key 1 or ←</span>
           </button>
@@ -93,7 +97,6 @@
           <div class="vs-badge" aria-hidden="true">VS</div>
 
           <button id="card-right" type="button" class="choice-card">
-            <span class="choice-tag" id="tag-right">T2</span>
             <span class="choice-text" id="text-right"></span>
             <span class="choice-hint">Key 2 or →</span>
           </button>

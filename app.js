@@ -7,11 +7,24 @@ const VALID_THEMES = new Set([
   'bauhaus', 'editorial', 'neumorph', 'arcade',
 ]);
 
+const THEME_LABELS = {
+  neobrutal: 'Neo-Brutalism',
+  glass: 'Glassmorphism',
+  linear: 'Linear Dark',
+  cyberpunk: 'Cyberpunk HUD',
+  bauhaus: 'Bauhaus Primary',
+  editorial: 'Warm Editorial',
+  neumorph: 'Soft Neumorphism',
+  arcade: 'Retro Arcade',
+};
+
 const $ = (id) => document.getElementById(id);
 
 const els = {
   layout: document.querySelector('.layout'),
-  themeSelect: $('theme-select'),
+  themeMenu: $('theme-menu'),
+  themeLabel: $('theme-label'),
+  themeOptions: $('theme-options'),
   viewSetup: $('view-setup'),
   viewCompare: $('view-compare'),
   viewResults: $('view-results'),
@@ -28,8 +41,6 @@ const els = {
   progressTrack: document.querySelector('.progress-track'),
   cardLeft: $('card-left'),
   cardRight: $('card-right'),
-  tagLeft: $('tag-left'),
-  tagRight: $('tag-right'),
   textLeft: $('text-left'),
   textRight: $('text-right'),
   btnUndo: $('btn-undo'),
@@ -89,7 +100,10 @@ function initTheme() {
 function applyTheme(theme, persist = true) {
   const safeTheme = VALID_THEMES.has(theme) ? theme : 'neobrutal';
   document.documentElement.setAttribute('data-theme', safeTheme);
-  els.themeSelect.value = safeTheme;
+  els.themeLabel.textContent = THEME_LABELS[safeTheme];
+  els.themeOptions.querySelectorAll('.theme-opt').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.value === safeTheme);
+  });
   if (persist) {
     try { localStorage.setItem(THEME_KEY, safeTheme); } catch {}
   }
@@ -141,7 +155,7 @@ function renderSetup(count, totalPairs) {
 
     const badge = document.createElement('span');
     badge.className = 'task-badge';
-    badge.textContent = `T${i + 1}`;
+    badge.textContent = String(i + 1);
 
     const name = document.createElement('span');
     name.className = 'task-name';
@@ -192,9 +206,7 @@ function renderCompare(totalPairs) {
   els.progressTrack.setAttribute('aria-valuenow', String(pct));
 
   const [i, j] = next;
-  els.tagLeft.textContent = `T${i + 1}`;
   els.textLeft.textContent = state.tasks[i];
-  els.tagRight.textContent = `T${j + 1}`;
   els.textRight.textContent = state.tasks[j];
   els.btnUndo.disabled = state.history.length === 0;
 }
@@ -274,7 +286,7 @@ function renderTriangle(count) {
 
         const score = document.createElement('span');
         score.className = 'tri-diag-wins';
-        score.textContent = `T${r + 1} · ${wins[r]}W`;
+        score.textContent = String(wins[r]);
 
         cell.append(label, score);
       } else {
@@ -290,24 +302,18 @@ function renderTriangle(count) {
           cell.classList.add('tri-active');
           const vs = document.createElement('span');
           vs.textContent = 'VS';
-          const pair = document.createElement('span');
-          pair.className = 'tri-dir';
-          pair.textContent = `T${c + 1}×T${r + 1}`;
-          cell.append(vs, pair);
+          cell.append(vs);
         } else if (winner !== undefined) {
           cell.classList.add('tri-voted');
           const name = document.createElement('span');
           name.className = 'tri-winner-name';
           name.textContent = state.tasks[winner];
-          const dir = document.createElement('span');
-          dir.className = 'tri-dir';
-          dir.textContent = winner === c ? `↑ T${c + 1}` : `→ T${r + 1}`;
-          cell.append(name, dir);
+          cell.append(name);
         } else {
-          const pending = document.createElement('span');
-          pending.className = 'tri-dir';
-          pending.textContent = `T${c + 1}×T${r + 1}`;
-          cell.append(pending);
+          const dot = document.createElement('span');
+          dot.className = 'tri-dir';
+          dot.textContent = '·';
+          cell.append(dot);
         }
       }
 
@@ -348,7 +354,18 @@ async function copyResults(format) {
 }
 
 // Event wiring
-els.themeSelect.addEventListener('change', (e) => applyTheme(e.target.value));
+els.themeOptions.addEventListener('click', (e) => {
+  const btn = e.target.closest('.theme-opt');
+  if (!btn) return;
+  applyTheme(btn.dataset.value);
+  els.themeMenu.open = false;
+});
+
+document.addEventListener('click', (e) => {
+  if (els.themeMenu.open && !els.themeMenu.contains(e.target)) {
+    els.themeMenu.open = false;
+  }
+});
 
 els.taskForm.addEventListener('submit', (e) => {
   e.preventDefault();
