@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="RankIt — Prioritize your tasks scientifically by comparing them head-to-head with a live right-triangle matrix." />
-  <meta name="theme-color" content="#fffdf5" />
+  <meta name="description" content="RankIt — Stop guessing what to do first. Compare two tasks at a time and walk away with a clear #1." />
+  <meta name="theme-color" content="#fffdf0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>RankIt — Pairwise Task Prioritizer</title>
+  <title>RankIt — Stop guessing what to do first.</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./styles.css" />
@@ -18,7 +18,7 @@
       <span class="brand-mark" aria-hidden="true">▲</span>
       <div>
         <h1>RankIt</h1>
-        <p class="subtitle">Compare 1-on-1. Watch the triangle fill.</p>
+        <p class="subtitle">Stop guessing what to do first.</p>
       </div>
     </div>
     <details id="theme-menu" class="theme-menu">
@@ -40,6 +40,23 @@
     </details>
   </header>
 
+  <!-- PRIVACY CONSENT BAR -->
+  <div id="privacy-bar" class="privacy-bar hidden" role="region" aria-label="Local storage preference">
+    <p class="privacy-text">
+      <strong>Save lists on this device?</strong> 100% local in your browser — nothing is sent anywhere.
+    </p>
+    <div class="privacy-actions">
+      <button id="btn-privacy-accept" type="button" class="btn btn-primary btn-sm">Save locally</button>
+      <button id="btn-privacy-decline" type="button" class="btn btn-ghost btn-sm">Session only</button>
+    </div>
+  </div>
+
+  <!-- SAVED LISTS BAR (when local saving is enabled) -->
+  <nav id="lists-bar" class="lists-bar hidden" aria-label="Saved lists">
+    <div id="lists-pills" class="lists-pills"></div>
+    <button id="btn-new-list" type="button" class="list-pill list-pill-add">+ New list</button>
+  </nav>
+
   <main class="layout">
     <section class="panel main-panel" aria-live="polite">
       <!-- SETUP VIEW -->
@@ -54,14 +71,50 @@
             required
           />
           <button type="submit" class="btn btn-primary">Add</button>
+          <button id="btn-toggle-bulk" type="button" class="btn btn-ghost" title="Paste multiple lines">Paste</button>
         </form>
+
+        <div id="bulk-box" class="bulk-box hidden">
+          <textarea
+            id="bulk-input"
+            rows="4"
+            placeholder="Paste a list — one task per line (bullets & numbers auto-cleaned)..."
+            aria-label="Paste multiple tasks"
+          ></textarea>
+          <div class="bulk-actions">
+            <button id="btn-bulk-add" type="button" class="btn btn-primary btn-sm">Add lines</button>
+            <button id="btn-bulk-cancel" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+          </div>
+        </div>
+
+        <div class="criteria-panel">
+          <div class="mode-switch" role="group" aria-label="Ranking mode">
+            <button type="button" class="mode-btn is-active" data-mode="quick">Quick</button>
+            <button type="button" class="mode-btn" data-mode="dual">Impact + Urgency</button>
+          </div>
+          <div id="criteria-pills" class="criteria-pills" role="group" aria-label="Decision criterion">
+            <button type="button" class="pill is-active" data-crit="first">Do first</button>
+            <button type="button" class="pill" data-crit="impact">Highest impact</button>
+            <button type="button" class="pill" data-crit="urgent">Most urgent</button>
+            <button type="button" class="pill" data-crit="quickwin">Quickest win</button>
+            <button type="button" class="pill" data-crit="custom">Custom…</button>
+          </div>
+          <input
+            id="custom-prompt-input"
+            type="text"
+            maxlength="80"
+            class="custom-prompt hidden"
+            placeholder="e.g. Which excites me most?"
+            aria-label="Custom comparison question"
+          />
+        </div>
 
         <p id="task-warning" class="warning hidden" role="status"></p>
 
         <ul id="task-list" class="task-list" aria-label="Task list"></ul>
 
         <div id="empty-state" class="empty-state">
-          Add at least <strong>2 tasks</strong> to build your triangle and start ranking.
+          Compare two tasks at a time. Add at least <strong>2 tasks</strong> to find your #1.
         </div>
 
         <div class="actions-bar">
@@ -69,7 +122,7 @@
             Start Ranking
           </button>
           <button id="btn-clear" type="button" class="btn btn-ghost hidden">
-            Clear all
+            Clear
           </button>
         </div>
       </div>
@@ -86,7 +139,8 @@
           </div>
         </div>
 
-        <p class="prompt-label">Which task is more important?</p>
+        <div id="round-badge" class="round-badge hidden"></div>
+        <p id="prompt-label" class="prompt-label">Which should you do first?</p>
 
         <div class="matchup">
           <button id="card-left" type="button" class="choice-card">
@@ -112,10 +166,15 @@
         </div>
       </div>
 
-      <!-- RESULTS VIEW -->
+      <!-- RESULTS VIEW (ACTIONABLE FOCUS CHECKLIST) -->
       <div id="view-results" class="view hidden">
+        <div id="focus-spotlight" class="focus-spotlight">
+          <span class="spotlight-kicker">DO THIS FIRST</span>
+          <strong id="spotlight-task" class="spotlight-task"></strong>
+        </div>
+
         <div class="results-header">
-          <h2>Priority Order</h2>
+          <h2>Priority Checklist</h2>
           <span id="results-summary" class="muted"></span>
         </div>
 
@@ -146,6 +205,10 @@
       </div>
     </section>
   </main>
+
+  <footer class="footer-note">
+    <span id="storage-status"></span>
+  </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

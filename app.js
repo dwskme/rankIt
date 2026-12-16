@@ -1,11 +1,8 @@
-import { pairKey, generatePairs, computeResults, formatResultsText } from './rank.js';
+import { pairKey, generatePairs, parseBulkTasks, computeResults, formatResultsText } from './rank.js';
 
-const STORAGE_KEY = 'rankit_state_v1';
+const CONSENT_KEY = 'rankit_consent_v1';
+const STORAGE_KEY = 'rankit_workspace_v2';
 const THEME_KEY = 'rankit_theme_v2';
-const VALID_THEMES = new Set([
-  'neobrutal', 'glass', 'linear', 'cyberpunk',
-  'bauhaus', 'editorial', 'neumorph', 'arcade',
-]);
 
 const THEME_LABELS = {
   neobrutal: 'Neo-Brutalism',
@@ -18,6 +15,14 @@ const THEME_LABELS = {
   arcade: 'Retro Arcade',
 };
 
+const CRITERIA_PROMPTS = {
+  first: 'Which should you do first?',
+  impact: 'Which has the highest impact?',
+  urgent: 'Which is more urgent?',
+  quickwin: 'Which is the quicker win?',
+};
+
+const VALID_THEMES = new Set(Object.keys(THEME_LABELS));
 const $ = (id) => document.getElementById(id);
 
 const els = {
@@ -25,11 +30,25 @@ const els = {
   themeMenu: $('theme-menu'),
   themeLabel: $('theme-label'),
   themeOptions: $('theme-options'),
+  privacyBar: $('privacy-bar'),
+  btnPrivacyAccept: $('btn-privacy-accept'),
+  btnPrivacyDecline: $('btn-privacy-decline'),
+  listsBar: $('lists-bar'),
+  listsPills: $('lists-pills'),
+  btnNewList: $('btn-new-list'),
+  storageStatus: $('storage-status'),
   viewSetup: $('view-setup'),
   viewCompare: $('view-compare'),
   viewResults: $('view-results'),
   taskForm: $('task-form'),
   taskInput: $('task-input'),
+  btnToggleBulk: $('btn-toggle-bulk'),
+  bulkBox: $('bulk-box'),
+  bulkInput: $('bulk-input'),
+  btnBulkAdd: $('btn-bulk-add'),
+  btnBulkCancel: $('btn-bulk-cancel'),
+  criteriaPills: $('criteria-pills'),
+  customPromptInput: $('custom-prompt-input'),
   taskWarning: $('task-warning'),
   taskList: $('task-list'),
   emptyState: $('empty-state'),
@@ -39,12 +58,16 @@ const els = {
   progressPct: $('progress-pct'),
   progressFill: $('progress-fill'),
   progressTrack: document.querySelector('.progress-track'),
+  roundBadge: $('round-badge'),
+  promptLabel: $('prompt-label'),
   cardLeft: $('card-left'),
   cardRight: $('card-right'),
   textLeft: $('text-left'),
   textRight: $('text-right'),
   btnUndo: $('btn-undo'),
   btnBackSetup: $('btn-back-setup'),
+  focusSpotlight: $('focus-spotlight'),
+  spotlightTask: $('spotlight-task'),
   resultsSummary: $('results-summary'),
   resultsList: $('results-list'),
   btnCopyPlain: $('btn-copy-plain'),
@@ -58,43 +81,75 @@ const els = {
   toast: $('toast'),
 };
 
-function defaultState() {
+function createList(name = 'Today') {
   return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name,
     tasks: [],
-    mode: 'setup', // 'setup' | 'compare' | 'results'
-    votes: {},     // { "i-j": winnerIndex }
-    history: [],   // array of pairKeys in order voted (for Undo)
+    mode: 'setup',      // 'setup' | 'compare' | 'results'
+    rankMode: 'quick',  // 'quick' | 'dual' (Impact + Urgency)
+    criterion: 'first',
+    customPrompt: '',
+    votes: {},          // primary votes (or Impact in dual mode)
+    urgencyVotes: {},   // secondary votes (Urgency in dual mode)
+    history: [],        // [{ axis: 'primary'|'urgency', key: 'i-j' }]
+    done: [],           // array of completed task indices
+  };
+}
+
+function defaultWorkspace() {
+  const first = createList('Today');
+  return {
+    activeId: first.id,
+    lists: [first],
     showMatrix: true,
   };
 }
 
-let state = loadState();
+// Privacy state: 'accepted' | 'declined' | null (not chosen yet)
+let consent = null;
+try {
+  const storedConsent = localStorage.getItem(CONSENT_KEY);
+  if (storedConsent === 'accepted') consent = 'accepted';
+} catch {
+  consent = 'declined';
+}
+
+let workspace = loadWorkspace();
 let toastTimer = null;
 
-function loadState() {
+function loadWorkspace() {
+  if (consent !== 'accepted') return defaultWorkspace();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultState();
+    if (!raw) return defaultWorkspace();
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed.tasks)) return defaultState();
-    return { ...defaultState(), ...parsed };
+    if (!Array.isArray(parsed.lists) || parsed.lists.length === 0) return defaultWorkspace();
+    return { ...defaultWorkspace(), ...parsed };
   } catch {
-    return defaultState();
+    return defaultWorkspace();
   }
 }
 
-function saveState() {
+function saveWorkspace() {
+  if (consent !== 'accepted') return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
   } catch {
-    // shortcut: ignore storage quota errors, upgrade if multi-list history is added
+    // shortcut: ignore storage quota errors
   }
+}
+
+function activeList() {
+  return workspace.lists.find((l) => l.id === workspace.activeId) || workspace.lists[0];
 }
 
 function initTheme() {
-  const saved = localStorage.getItem(THEME_KEY);
-  const theme = saved && VALID_THEMES.has(saved) ? saved : 'neobrutal';
-  applyTheme(theme, false);
+  let saved = null;
+  if (consent === 'accepted') {
+    try { saved = localStorage.getItem(THEME_KEY); } catch {}
+  }
+  applyTheme(saved && VALID_THEMES.has(saved) ? saved : 'neobrutal', false);
 }
 
 function applyTheme(theme, persist = true) {
@@ -104,7 +159,7 @@ function applyTheme(theme, persist = true) {
   els.themeOptions.querySelectorAll('.theme-opt').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.value === safeTheme);
   });
-  if (persist) {
+  if (persist && consent === 'accepted') {
     try { localStorage.setItem(THEME_KEY, safeTheme); } catch {}
   }
 }
@@ -116,40 +171,125 @@ function showToast(msg) {
   toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2000);
 }
 
-function getNextPair() {
-  const pairs = generatePairs(state.tasks.length);
+function resetVotes(list) {
+  list.votes = {};
+  list.urgencyVotes = {};
+  list.history = [];
+  list.done = [];
+}
+
+function getNextMatch(list) {
+  const pairs = generatePairs(list.tasks.length);
   for (const [i, j] of pairs) {
-    if (state.votes[pairKey(i, j)] === undefined) return [i, j];
+    if (list.votes[pairKey(i, j)] === undefined) return { axis: 'primary', pair: [i, j] };
+  }
+  if (list.rankMode === 'dual') {
+    for (const [i, j] of pairs) {
+      if (list.urgencyVotes[pairKey(i, j)] === undefined) return { axis: 'urgency', pair: [i, j] };
+    }
   }
   return null;
 }
 
-function resetVotes() {
-  state.votes = {};
-  state.history = [];
+function totalMatchupsFor(list) {
+  const n = list.tasks.length;
+  const base = (n * (n - 1)) / 2;
+  return list.rankMode === 'dual' ? base * 2 : base;
 }
 
 function render() {
-  const count = state.tasks.length;
-  const totalPairs = (count * (count - 1)) / 2;
+  const list = activeList();
+  const count = list.tasks.length;
+  const totalPairs = totalMatchupsFor(list);
 
-  if (count < 2 && state.mode !== 'setup') state.mode = 'setup';
+  if (count < 2 && list.mode !== 'setup') list.mode = 'setup';
 
-  els.viewSetup.classList.toggle('hidden', state.mode !== 'setup');
-  els.viewCompare.classList.toggle('hidden', state.mode !== 'compare');
-  els.viewResults.classList.toggle('hidden', state.mode !== 'results');
+  renderPrivacyAndLists(list);
 
-  renderSetup(count, totalPairs);
-  if (state.mode === 'compare') renderCompare(totalPairs);
-  if (state.mode === 'results') renderResults(totalPairs);
-  renderTriangle(count);
+  els.viewSetup.classList.toggle('hidden', list.mode !== 'setup');
+  els.viewCompare.classList.toggle('hidden', list.mode !== 'compare');
+  els.viewResults.classList.toggle('hidden', list.mode !== 'results');
 
-  saveState();
+  renderSetup(list, count, totalPairs);
+  if (list.mode === 'compare') renderCompare(list, totalPairs);
+  if (list.mode === 'results') renderResults(list, totalPairs);
+  renderTriangle(list, count);
+
+  saveWorkspace();
 }
 
-function renderSetup(count, totalPairs) {
+function renderPrivacyAndLists(current) {
+  els.privacyBar.classList.toggle('hidden', consent !== null);
+  els.listsBar.classList.toggle('hidden', consent !== 'accepted');
+
+  if (consent === 'accepted') {
+    els.listsPills.innerHTML = '';
+    workspace.lists.forEach((l) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `list-pill${l.id === current.id ? ' is-active' : ''}`;
+      btn.textContent = l.name;
+      btn.addEventListener('click', () => {
+        workspace.activeId = l.id;
+        render();
+      });
+
+      if (workspace.lists.length > 1) {
+        const del = document.createElement('span');
+        del.className = 'list-del';
+        del.textContent = '✕';
+        del.title = `Delete ${l.name}`;
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          workspace.lists = workspace.lists.filter((item) => item.id !== l.id);
+          if (workspace.activeId === l.id) workspace.activeId = workspace.lists[0].id;
+          render();
+        });
+        btn.appendChild(del);
+      }
+      els.listsPills.appendChild(btn);
+    });
+    els.storageStatus.innerHTML = 'Saved locally in your browser · <button type="button" class="footer-link" id="btn-disable-save">Switch to session only</button>';
+    $('btn-disable-save')?.addEventListener('click', () => {
+      consent = 'declined';
+      try {
+        localStorage.removeItem(CONSENT_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(THEME_KEY);
+      } catch {}
+      workspace.lists = [activeList()];
+      workspace.activeId = workspace.lists[0].id;
+      showToast('Switched to session-only mode');
+      render();
+    });
+  } else {
+    els.storageStatus.innerHTML = 'Session-only mode (nothing saved) · <button type="button" class="footer-link" id="btn-enable-save">Save lists locally</button>';
+    $('btn-enable-save')?.addEventListener('click', () => {
+      consent = 'accepted';
+      try { localStorage.setItem(CONSENT_KEY, 'accepted'); } catch {}
+      saveWorkspace();
+      showToast('Local saving enabled!');
+      render();
+    });
+  }
+}
+
+function renderSetup(list, count, totalPairs) {
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.mode === list.rankMode);
+  });
+
+  els.criteriaPills.classList.toggle('hidden', list.rankMode === 'dual');
+  els.criteriaPills.querySelectorAll('.pill').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.crit === list.criterion);
+  });
+  els.customPromptInput.classList.toggle('hidden', list.rankMode === 'dual' || list.criterion !== 'custom');
+  if (els.customPromptInput.value !== list.customPrompt) {
+    els.customPromptInput.value = list.customPrompt;
+  }
+
   els.taskList.innerHTML = '';
-  state.tasks.forEach((task, i) => {
+  list.tasks.forEach((task, i) => {
     const li = document.createElement('li');
     li.className = 'task-item';
 
@@ -167,8 +307,8 @@ function renderSetup(count, totalPairs) {
     del.setAttribute('aria-label', `Remove ${task}`);
     del.textContent = '✕';
     del.addEventListener('click', () => {
-      state.tasks.splice(i, 1);
-      resetVotes();
+      list.tasks.splice(i, 1);
+      resetVotes(list);
       render();
     });
 
@@ -183,42 +323,72 @@ function renderSetup(count, totalPairs) {
     count >= 2 ? `Start Ranking (${totalPairs} ${totalPairs === 1 ? 'matchup' : 'matchups'})` : 'Start Ranking';
 
   if (count > 10) {
-    els.taskWarning.textContent = `${count} tasks = ${totalPairs} matchups. You can still rank them all, or trim to ≤10 for a faster session.`;
+    els.taskWarning.textContent = `${count} tasks = ${totalPairs} matchups. You can rank them all, or trim to ≤10 for a faster session.`;
     els.taskWarning.classList.remove('hidden');
   } else {
     els.taskWarning.classList.add('hidden');
   }
 }
 
-function renderCompare(totalPairs) {
-  const next = getNextPair();
+function renderCompare(list, totalPairs) {
+  const next = getNextMatch(list);
   if (!next) {
-    state.mode = 'results';
+    list.mode = 'results';
     render();
     return;
   }
 
-  const done = state.history.length;
+  const done = list.history.length;
   const pct = totalPairs ? Math.round((done / totalPairs) * 100) : 0;
   els.progressLabel.textContent = `Matchup ${done + 1} of ${totalPairs}`;
   els.progressPct.textContent = `${pct}%`;
   els.progressFill.style.width = `${pct}%`;
   els.progressTrack.setAttribute('aria-valuenow', String(pct));
 
-  const [i, j] = next;
-  els.textLeft.textContent = state.tasks[i];
-  els.textRight.textContent = state.tasks[j];
-  els.btnUndo.disabled = state.history.length === 0;
+  if (list.rankMode === 'dual') {
+    els.roundBadge.classList.remove('hidden');
+    els.roundBadge.textContent = next.axis === 'primary' ? 'Round 1 of 2 · Impact' : 'Round 2 of 2 · Urgency';
+    els.promptLabel.textContent = next.axis === 'primary' ? 'Which has the higher impact?' : 'Which is more urgent?';
+  } else {
+    els.roundBadge.classList.add('hidden');
+    els.promptLabel.textContent =
+      list.criterion === 'custom' && list.customPrompt.trim()
+        ? list.customPrompt.trim()
+        : CRITERIA_PROMPTS[list.criterion] || CRITERIA_PROMPTS.first;
+  }
+
+  const [i, j] = next.pair;
+  els.textLeft.textContent = list.tasks[i];
+  els.textRight.textContent = list.tasks[j];
+  els.btnUndo.disabled = list.history.length === 0;
 }
 
-function renderResults(totalPairs) {
-  const results = computeResults(state.tasks, state.votes);
-  els.resultsSummary.textContent = `${totalPairs} matchups completed`;
+function renderResults(list, totalPairs) {
+  const secondary = list.rankMode === 'dual' ? list.urgencyVotes : null;
+  const results = computeResults(list.tasks, list.votes, secondary);
+  const doneSet = new Set(list.done || []);
+
+  const nextUp = results.find((r) => !doneSet.has(r.index));
+  els.spotlightTask.textContent = nextUp ? nextUp.task : 'All tasks completed!';
+  els.resultsSummary.textContent = `${doneSet.size}/${results.length} done · ${totalPairs} matchups`;
   els.resultsList.innerHTML = '';
 
   results.forEach((item) => {
+    const isDone = doneSet.has(item.index);
     const li = document.createElement('li');
-    li.className = `result-row${item.rank === 1 ? ' is-top' : ''}`;
+    li.className = `result-row${item.rank === 1 && !isDone ? ' is-top' : ''}${isDone ? ' is-done' : ''}`;
+
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.className = 'result-check';
+    check.checked = isDone;
+    check.setAttribute('aria-label', `Mark ${item.task} done`);
+    check.addEventListener('change', () => {
+      if (check.checked) doneSet.add(item.index);
+      else doneSet.delete(item.index);
+      list.done = [...doneSet];
+      render();
+    });
 
     const rank = document.createElement('span');
     rank.className = 'rank-num';
@@ -237,35 +407,39 @@ function renderResults(totalPairs) {
 
     const score = document.createElement('span');
     score.className = 'result-score';
-    score.textContent = `${item.wins} ${item.wins === 1 ? 'win' : 'wins'}`;
+    score.textContent =
+      item.urgencyWins !== null
+        ? `${item.wins}W (${item.impactWins}I·${item.urgencyWins}U)`
+        : `${item.wins} ${item.wins === 1 ? 'win' : 'wins'}`;
 
-    li.append(rank, task, score);
+    li.append(check, rank, task, score);
     els.resultsList.appendChild(li);
   });
 }
 
-/**
- * Lower-triangular right-triangle matrix:
- * - Diagonal (r === c) holds each task and its live win count.
- * - Below diagonal (c < r) holds each unique matchup (tasks[c] vs tasks[r]).
- */
-function renderTriangle(count) {
+function renderTriangle(list, count) {
   const visible = count >= 2;
   els.matrixSection.classList.toggle('hidden', !visible);
   els.layout.classList.toggle('has-matrix', visible);
   if (!visible) return;
 
-  els.matrixBody.classList.toggle('hidden', !state.showMatrix);
-  els.btnToggleMatrix.textContent = state.showMatrix ? 'Hide' : 'Show';
-  els.btnToggleMatrix.setAttribute('aria-expanded', String(state.showMatrix));
-  if (!state.showMatrix) return;
+  els.matrixBody.classList.toggle('hidden', !workspace.showMatrix);
+  els.btnToggleMatrix.textContent = workspace.showMatrix ? 'Hide' : 'Show';
+  els.btnToggleMatrix.setAttribute('aria-expanded', String(workspace.showMatrix));
+  if (!workspace.showMatrix) return;
 
-  const activePair = state.mode === 'compare' ? getNextPair() : null;
-  const wins = state.tasks.map(() => 0);
-  for (const [key, winner] of Object.entries(state.votes)) {
-    const [a, b] = key.split('-').map(Number);
-    if (winner === a || winner === b) wins[winner] += 1;
-  }
+  const nextMatch = list.mode === 'compare' ? getNextMatch(list) : null;
+  const activeVotes = nextMatch && nextMatch.axis === 'urgency' ? list.urgencyVotes : list.votes;
+  const wins = list.tasks.map(() => 0);
+
+  const countMap = (map) => {
+    for (const [key, winner] of Object.entries(map || {})) {
+      const [a, b] = key.split('-').map(Number);
+      if (winner === a || winner === b) wins[winner] += 1;
+    }
+  };
+  countMap(list.votes);
+  if (list.rankMode === 'dual') countMap(list.urgencyVotes);
 
   els.triangleGrid.style.gridTemplateColumns = `repeat(${count}, minmax(78px, 1fr))`;
   const frag = document.createDocumentFragment();
@@ -278,11 +452,11 @@ function renderTriangle(count) {
 
       if (r === c) {
         cell.className = 'tri-cell tri-diag';
-        cell.title = `${state.tasks[r]} — ${wins[r]} ${wins[r] === 1 ? 'win' : 'wins'}`;
+        cell.title = `${list.tasks[r]} — ${wins[r]} ${wins[r] === 1 ? 'win' : 'wins'}`;
 
         const label = document.createElement('span');
         label.className = 'tri-diag-label';
-        label.textContent = state.tasks[r];
+        label.textContent = list.tasks[r];
 
         const score = document.createElement('span');
         score.className = 'tri-diag-wins';
@@ -290,13 +464,12 @@ function renderTriangle(count) {
 
         cell.append(label, score);
       } else {
-        // Unique matchup between column task c and row task r (always c < r)
         const key = pairKey(c, r);
-        const winner = state.votes[key];
-        const isActive = activePair && activePair[0] === c && activePair[1] === r;
+        const winner = activeVotes[key];
+        const isActive = nextMatch && nextMatch.pair[0] === c && nextMatch.pair[1] === r;
 
         cell.className = 'tri-cell tri-match';
-        cell.title = `${state.tasks[c]} vs ${state.tasks[r]}`;
+        cell.title = `${list.tasks[c]} vs ${list.tasks[r]}`;
 
         if (isActive) {
           cell.classList.add('tri-active');
@@ -307,7 +480,7 @@ function renderTriangle(count) {
           cell.classList.add('tri-voted');
           const name = document.createElement('span');
           name.className = 'tri-winner-name';
-          name.textContent = state.tasks[winner];
+          name.textContent = list.tasks[winner];
           cell.append(name);
         } else {
           const dot = document.createElement('span');
@@ -325,29 +498,36 @@ function renderTriangle(count) {
 }
 
 function vote(side) {
-  const next = getNextPair();
+  const list = activeList();
+  const next = getNextMatch(list);
   if (!next) return;
-  const [i, j] = next;
+  const [i, j] = next.pair;
   const key = pairKey(i, j);
-  state.votes[key] = side === 'left' ? i : j;
-  state.history.push(key);
+  const winner = side === 'left' ? i : j;
+  if (next.axis === 'urgency') list.urgencyVotes[key] = winner;
+  else list.votes[key] = winner;
+  list.history.push({ axis: next.axis, key });
   render();
 }
 
 function undo() {
-  const lastKey = state.history.pop();
-  if (!lastKey) return;
-  delete state.votes[lastKey];
-  state.mode = 'compare';
+  const list = activeList();
+  const last = list.history.pop();
+  if (!last) return;
+  if (last.axis === 'urgency') delete list.urgencyVotes[last.key];
+  else delete list.votes[last.key];
+  list.mode = 'compare';
   render();
 }
 
 async function copyResults(format) {
-  const results = computeResults(state.tasks, state.votes);
-  const text = formatResultsText(results, format);
+  const list = activeList();
+  const secondary = list.rankMode === 'dual' ? list.urgencyVotes : null;
+  const results = computeResults(list.tasks, list.votes, secondary);
+  const text = formatResultsText(results, format, new Set(list.done || []));
   try {
     await navigator.clipboard.writeText(text);
-    showToast(format === 'markdown' ? 'Copied Markdown!' : 'Copied ranked list!');
+    showToast(format === 'markdown' ? 'Copied Markdown!' : 'Copied checklist!');
   } catch {
     showToast('Copy failed — select and copy manually');
   }
@@ -367,27 +547,99 @@ document.addEventListener('click', (e) => {
   }
 });
 
+els.btnPrivacyAccept.addEventListener('click', () => {
+  consent = 'accepted';
+  try { localStorage.setItem(CONSENT_KEY, 'accepted'); } catch {}
+  saveWorkspace();
+  showToast('Lists will save locally on this device');
+  render();
+});
+
+els.btnPrivacyDecline.addEventListener('click', () => {
+  consent = 'declined';
+  showToast('Session-only mode active');
+  render();
+});
+
+els.btnNewList.addEventListener('click', () => {
+  const name = prompt('New list name (e.g. Work, Weekend):');
+  if (!name || !name.trim()) return;
+  const created = createList(name.trim().slice(0, 24));
+  workspace.lists.push(created);
+  workspace.activeId = created.id;
+  render();
+});
+
 els.taskForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const value = els.taskInput.value.trim();
   if (!value) return;
-  state.tasks.push(value);
+  const list = activeList();
+  list.tasks.push(value);
   els.taskInput.value = '';
-  resetVotes();
+  resetVotes(list);
   render();
   els.taskInput.focus();
 });
 
+els.btnToggleBulk.addEventListener('click', () => {
+  els.bulkBox.classList.toggle('hidden');
+  if (!els.bulkBox.classList.contains('hidden')) els.bulkInput.focus();
+});
+
+els.btnBulkCancel.addEventListener('click', () => {
+  els.bulkBox.classList.add('hidden');
+  els.bulkInput.value = '';
+});
+
+els.btnBulkAdd.addEventListener('click', () => {
+  const parsed = parseBulkTasks(els.bulkInput.value);
+  if (!parsed.length) return;
+  const list = activeList();
+  list.tasks.push(...parsed);
+  resetVotes(list);
+  els.bulkInput.value = '';
+  els.bulkBox.classList.add('hidden');
+  showToast(`Added ${parsed.length} ${parsed.length === 1 ? 'task' : 'tasks'}`);
+  render();
+});
+
+document.querySelectorAll('.mode-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const list = activeList();
+    if (list.rankMode === btn.dataset.mode) return;
+    list.rankMode = btn.dataset.mode;
+    resetVotes(list);
+    render();
+  });
+});
+
+els.criteriaPills.addEventListener('click', (e) => {
+  const pill = e.target.closest('.pill');
+  if (!pill) return;
+  const list = activeList();
+  list.criterion = pill.dataset.crit;
+  render();
+  if (list.criterion === 'custom') els.customPromptInput.focus();
+});
+
+els.customPromptInput.addEventListener('input', (e) => {
+  activeList().customPrompt = e.target.value;
+  saveWorkspace();
+});
+
 els.btnStart.addEventListener('click', () => {
-  if (state.tasks.length < 2) return;
-  state.mode = getNextPair() ? 'compare' : 'results';
+  const list = activeList();
+  if (list.tasks.length < 2) return;
+  list.mode = getNextMatch(list) ? 'compare' : 'results';
   render();
 });
 
 els.btnClear.addEventListener('click', () => {
-  state.tasks = [];
-  resetVotes();
-  state.mode = 'setup';
+  const list = activeList();
+  list.tasks = [];
+  resetVotes(list);
+  list.mode = 'setup';
   render();
 });
 
@@ -396,18 +648,19 @@ els.cardRight.addEventListener('click', () => vote('right'));
 els.btnUndo.addEventListener('click', undo);
 
 els.btnBackSetup.addEventListener('click', () => {
-  state.mode = 'setup';
+  activeList().mode = 'setup';
   render();
 });
 
 els.btnEditAfter.addEventListener('click', () => {
-  state.mode = 'setup';
+  activeList().mode = 'setup';
   render();
 });
 
 els.btnRecompare.addEventListener('click', () => {
-  resetVotes();
-  state.mode = 'compare';
+  const list = activeList();
+  resetVotes(list);
+  list.mode = 'compare';
   render();
 });
 
@@ -415,13 +668,14 @@ els.btnCopyPlain.addEventListener('click', () => copyResults('plain'));
 els.btnCopyMd.addEventListener('click', () => copyResults('markdown'));
 
 els.btnToggleMatrix.addEventListener('click', () => {
-  state.showMatrix = !state.showMatrix;
+  workspace.showMatrix = !workspace.showMatrix;
   render();
 });
 
 document.addEventListener('keydown', (e) => {
-  if (state.mode !== 'compare') return;
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  const list = activeList();
+  if (list.mode !== 'compare') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === '1' || e.key === 'ArrowLeft') {
     e.preventDefault();
     vote('left');
