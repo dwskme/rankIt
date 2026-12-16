@@ -71,7 +71,6 @@ const els = {
   progressPct: $('progress-pct'),
   progressFill: $('progress-fill'),
   progressTrack: document.querySelector('.progress-track'),
-  roundBadge: $('round-badge'),
   promptLabel: $('prompt-label'),
   matchupStage: $('matchup-stage'),
   cardLeft: $('card-left'),
@@ -100,11 +99,9 @@ function createList(name = 'Today') {
     name,
     tasks: [],
     mode: 'setup',
-    rankMode: 'quick',
     criterion: 'first',
     customPrompt: '',
     votes: {},
-    urgencyVotes: {},
     history: [],
     done: [],
   };
@@ -227,29 +224,22 @@ function showToast(msg) {
 
 function resetVotes(list) {
   list.votes = {};
-  list.urgencyVotes = {};
   list.history = [];
   list.done = [];
   lastWonKey = null;
 }
 
-function getNextMatch(list) {
+function getNextPair(list) {
   const pairs = generatePairs(list.tasks.length);
   for (const [i, j] of pairs) {
-    if (list.votes[pairKey(i, j)] === undefined) return { axis: 'primary', pair: [i, j] };
-  }
-  if (list.rankMode === 'dual') {
-    for (const [i, j] of pairs) {
-      if (list.urgencyVotes[pairKey(i, j)] === undefined) return { axis: 'urgency', pair: [i, j] };
-    }
+    if (list.votes[pairKey(i, j)] === undefined) return [i, j];
   }
   return null;
 }
 
 function totalMatchupsFor(list) {
   const n = list.tasks.length;
-  const base = (n * (n - 1)) / 2;
-  return list.rankMode === 'dual' ? base * 2 : base;
+  return (n * (n - 1)) / 2;
 }
 
 function render() {
@@ -346,15 +336,10 @@ function renderSetup(list, count, totalPairs) {
   els.btnToggleBulk.disabled = atMax;
   els.taskInput.placeholder = atMax ? `Max ${MAX_TASKS} tasks reached` : `Add a task (min ${MIN_TASKS}, max ${MAX_TASKS})…`;
 
-  document.querySelectorAll('.mode-btn').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.mode === list.rankMode);
-  });
-
-  els.criteriaPills.classList.toggle('hidden', list.rankMode === 'dual');
   els.criteriaPills.querySelectorAll('.pill').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.crit === list.criterion);
   });
-  els.customPromptInput.classList.toggle('hidden', list.rankMode === 'dual' || list.criterion !== 'custom');
+  els.customPromptInput.classList.toggle('hidden', list.criterion !== 'custom');
   if (els.customPromptInput.value !== list.customPrompt) {
     els.customPromptInput.value = list.customPrompt;
   }
@@ -395,7 +380,7 @@ function renderSetup(list, count, totalPairs) {
 }
 
 function renderCompare(list, totalPairs) {
-  const next = getNextMatch(list);
+  const next = getNextPair(list);
   if (!next) {
     list.mode = 'results';
     playTone('finish');
@@ -410,19 +395,12 @@ function renderCompare(list, totalPairs) {
   els.progressFill.style.width = `${pct}%`;
   els.progressTrack.setAttribute('aria-valuenow', String(pct));
 
-  if (list.rankMode === 'dual') {
-    els.roundBadge.classList.remove('hidden');
-    els.roundBadge.textContent = next.axis === 'primary' ? 'Round 1 of 2 · Impact' : 'Round 2 of 2 · Urgency';
-    els.promptLabel.textContent = next.axis === 'primary' ? 'Which has the higher impact?' : 'Which is more urgent?';
-  } else {
-    els.roundBadge.classList.add('hidden');
-    els.promptLabel.textContent =
-      list.criterion === 'custom' && list.customPrompt.trim()
-        ? list.customPrompt.trim()
-        : CRITERIA_PROMPTS[list.criterion] || CRITERIA_PROMPTS.first;
-  }
+  els.promptLabel.textContent =
+    list.criterion === 'custom' && list.customPrompt.trim()
+      ? list.customPrompt.trim()
+      : CRITERIA_PROMPTS[list.criterion] || CRITERIA_PROMPTS.first;
 
-  const [i, j] = next.pair;
+  const [i, j] = next;
   els.cardLeft.classList.remove('is-picked', 'is-lost');
   els.cardRight.classList.remove('is-picked', 'is-lost');
   els.textLeft.textContent = list.tasks[i];
@@ -435,8 +413,7 @@ function renderCompare(list, totalPairs) {
 }
 
 function renderResults(list, totalPairs) {
-  const secondary = list.rankMode === 'dual' ? list.urgencyVotes : null;
-  const results = computeResults(list.tasks, list.votes, secondary);
+  const results = computeResults(list.tasks, list.votes);
   const doneSet = new Set(list.done || []);
 
   const nextUp = results.find((r) => !doneSet.has(r.index));
@@ -479,10 +456,7 @@ function renderResults(list, totalPairs) {
 
     const score = document.createElement('span');
     score.className = 'result-score';
-    score.textContent =
-      item.urgencyWins !== null
-        ? `${item.wins}W (${item.impactWins}I·${item.urgencyWins}U)`
-        : `${item.wins} ${item.wins === 1 ? 'win' : 'wins'}`;
+    score.textContent = `${item.wins} ${item.wins === 1 ? 'win' : 'wins'}`;
 
     li.append(check, rank, task, score);
     els.resultsList.appendChild(li);
@@ -500,18 +474,13 @@ function renderTriangle(list, count) {
   els.btnToggleMatrix.setAttribute('aria-expanded', String(workspace.showMatrix));
   if (!workspace.showMatrix) return;
 
-  const nextMatch = list.mode === 'compare' ? getNextMatch(list) : null;
-  const activeVotes = nextMatch && nextMatch.axis === 'urgency' ? list.urgencyVotes : list.votes;
+  const nextPair = list.mode === 'compare' ? getNextPair(list) : null;
   const wins = list.tasks.map(() => 0);
 
-  const countMap = (map) => {
-    for (const [key, winner] of Object.entries(map || {})) {
-      const [a, b] = key.split('-').map(Number);
-      if (winner === a || winner === b) wins[winner] += 1;
-    }
-  };
-  countMap(list.votes);
-  if (list.rankMode === 'dual') countMap(list.urgencyVotes);
+  for (const [key, winner] of Object.entries(list.votes || {})) {
+    const [a, b] = key.split('-').map(Number);
+    if (winner === a || winner === b) wins[winner] += 1;
+  }
 
   els.triangleGrid.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
   const frag = document.createDocumentFragment();
@@ -537,8 +506,8 @@ function renderTriangle(list, count) {
         cell.append(label, score);
       } else {
         const key = pairKey(c, r);
-        const winner = activeVotes[key];
-        const isActive = nextMatch && nextMatch.pair[0] === c && nextMatch.pair[1] === r;
+        const winner = list.votes[key];
+        const isActive = nextPair && nextPair[0] === c && nextPair[1] === r;
 
         cell.className = 'tri-cell tri-match';
         cell.title = `${list.tasks[c]} vs ${list.tasks[r]}`;
@@ -573,7 +542,7 @@ function renderTriangle(list, count) {
 function vote(side) {
   if (isAnimatingPick) return;
   const list = activeList();
-  const next = getNextMatch(list);
+  const next = getNextPair(list);
   if (!next) return;
 
   isAnimatingPick = true;
@@ -585,12 +554,10 @@ function vote(side) {
   other.classList.add('is-lost');
 
   setTimeout(() => {
-    const [i, j] = next.pair;
+    const [i, j] = next;
     const key = pairKey(i, j);
-    const winner = side === 'left' ? i : j;
-    if (next.axis === 'urgency') list.urgencyVotes[key] = winner;
-    else list.votes[key] = winner;
-    list.history.push({ axis: next.axis, key });
+    list.votes[key] = side === 'left' ? i : j;
+    list.history.push(key);
     lastWonKey = key;
     isAnimatingPick = false;
     render();
@@ -600,10 +567,9 @@ function vote(side) {
 function undo() {
   if (isAnimatingPick) return;
   const list = activeList();
-  const last = list.history.pop();
-  if (!last) return;
-  if (last.axis === 'urgency') delete list.urgencyVotes[last.key];
-  else delete list.votes[last.key];
+  const lastKey = list.history.pop();
+  if (!lastKey) return;
+  delete list.votes[typeof lastKey === 'string' ? lastKey : lastKey.key];
   lastWonKey = null;
   list.mode = 'compare';
   playTone('undo');
@@ -612,8 +578,7 @@ function undo() {
 
 async function copyResults(format) {
   const list = activeList();
-  const secondary = list.rankMode === 'dual' ? list.urgencyVotes : null;
-  const results = computeResults(list.tasks, list.votes, secondary);
+  const results = computeResults(list.tasks, list.votes);
   const text = formatResultsText(results, format, new Set(list.done || []));
   try {
     await navigator.clipboard.writeText(text);
@@ -731,16 +696,6 @@ els.btnBulkAdd.addEventListener('click', () => {
   render();
 });
 
-document.querySelectorAll('.mode-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const list = activeList();
-    if (list.rankMode === btn.dataset.mode) return;
-    list.rankMode = btn.dataset.mode;
-    resetVotes(list);
-    render();
-  });
-});
-
 els.criteriaPills.addEventListener('click', (e) => {
   const pill = e.target.closest('.pill');
   if (!pill) return;
@@ -758,7 +713,7 @@ els.customPromptInput.addEventListener('input', (e) => {
 els.btnStart.addEventListener('click', () => {
   const list = activeList();
   if (list.tasks.length < MIN_TASKS) return;
-  list.mode = getNextMatch(list) ? 'compare' : 'results';
+  list.mode = getNextPair(list) ? 'compare' : 'results';
   render();
 });
 
