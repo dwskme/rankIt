@@ -3,6 +3,9 @@
  * Shared by the browser app and Node self-check tests.
  */
 
+export const MIN_TASKS = 2;
+export const MAX_TASKS = 8;
+
 export function pairKey(i, j) {
   return i < j ? `${i}-${j}` : `${j}-${i}`;
 }

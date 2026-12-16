@@ -21,29 +21,36 @@
         <p class="subtitle">Stop guessing what to do first.</p>
       </div>
     </div>
-    <details id="theme-menu" class="theme-menu">
-      <summary class="theme-trigger" aria-label="Choose design language">
-        <span class="theme-dot" id="theme-dot" aria-hidden="true"></span>
-        <span id="theme-label">Neo-Brutalism</span>
-        <span class="theme-caret" aria-hidden="true">▾</span>
-      </summary>
-      <div class="theme-popover" role="menu" id="theme-options">
-        <button type="button" class="theme-opt" data-value="neobrutal" role="menuitem"><span class="swatch" style="background:#ff5757"></span>Neo-Brutalism</button>
-        <button type="button" class="theme-opt" data-value="glass" role="menuitem"><span class="swatch" style="background:#818cf8"></span>Glassmorphism</button>
-        <button type="button" class="theme-opt" data-value="linear" role="menuitem"><span class="swatch" style="background:#5e6ad2"></span>Linear Dark</button>
-        <button type="button" class="theme-opt" data-value="cyberpunk" role="menuitem"><span class="swatch" style="background:#00f0ff"></span>Cyberpunk HUD</button>
-        <button type="button" class="theme-opt" data-value="bauhaus" role="menuitem"><span class="swatch" style="background:#f5c518"></span>Bauhaus Primary</button>
-        <button type="button" class="theme-opt" data-value="editorial" role="menuitem"><span class="swatch" style="background:#9c4a2f"></span>Warm Editorial</button>
-        <button type="button" class="theme-opt" data-value="neumorph" role="menuitem"><span class="swatch" style="background:#4f46e5"></span>Soft Neumorphism</button>
-        <button type="button" class="theme-opt" data-value="arcade" role="menuitem"><span class="swatch" style="background:#22c55e"></span>Retro Arcade</button>
-      </div>
-    </details>
+
+    <div class="topbar-controls">
+      <button id="btn-sound" type="button" class="sound-btn" aria-label="Toggle sound effects" aria-pressed="true" title="Sound effects">
+        🔊
+      </button>
+
+      <details id="theme-menu" class="theme-menu">
+        <summary class="theme-trigger" aria-label="Choose design language">
+          <span class="theme-dot" id="theme-dot" aria-hidden="true"></span>
+          <span id="theme-label">Neo-Brutalism</span>
+          <span class="theme-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="theme-popover" role="menu" id="theme-options">
+          <button type="button" class="theme-opt" data-value="neobrutal" role="menuitem"><span class="swatch" style="background:#ff5757"></span>Neo-Brutalism</button>
+          <button type="button" class="theme-opt" data-value="glass" role="menuitem"><span class="swatch" style="background:#818cf8"></span>Glassmorphism</button>
+          <button type="button" class="theme-opt" data-value="linear" role="menuitem"><span class="swatch" style="background:#5e6ad2"></span>Linear Dark</button>
+          <button type="button" class="theme-opt" data-value="cyberpunk" role="menuitem"><span class="swatch" style="background:#00f0ff"></span>Cyberpunk HUD</button>
+          <button type="button" class="theme-opt" data-value="bauhaus" role="menuitem"><span class="swatch" style="background:#f5c518"></span>Bauhaus Primary</button>
+          <button type="button" class="theme-opt" data-value="editorial" role="menuitem"><span class="swatch" style="background:#9c4a2f"></span>Warm Editorial</button>
+          <button type="button" class="theme-opt" data-value="neumorph" role="menuitem"><span class="swatch" style="background:#4f46e5"></span>Soft Neumorphism</button>
+          <button type="button" class="theme-opt" data-value="arcade" role="menuitem"><span class="swatch" style="background:#22c55e"></span>Retro Arcade</button>
+        </div>
+      </details>
+    </div>
   </header>
 
   <!-- PRIVACY CONSENT BAR -->
   <div id="privacy-bar" class="privacy-bar hidden" role="region" aria-label="Local storage preference">
     <p class="privacy-text">
-      <strong>Save lists on this device?</strong> 100% local in your browser — nothing is sent anywhere.
+      <strong>Save lists on this device?</strong> 100% local in your browser — nothing leaves your device.
     </p>
     <div class="privacy-actions">
       <button id="btn-privacy-accept" type="button" class="btn btn-primary btn-sm">Save locally</button>
@@ -51,26 +58,48 @@
     </div>
   </div>
 
-  <!-- SAVED LISTS BAR (when local saving is enabled) -->
+  <!-- SAVED LISTS BAR (inline creation, zero alert popups) -->
   <nav id="lists-bar" class="lists-bar hidden" aria-label="Saved lists">
     <div id="lists-pills" class="lists-pills"></div>
-    <button id="btn-new-list" type="button" class="list-pill list-pill-add">+ New list</button>
+    <button id="btn-new-list" type="button" class="list-pill list-pill-add">+ New</button>
+    <form id="new-list-form" class="new-list-form hidden" autocomplete="off">
+      <input
+        id="new-list-input"
+        type="text"
+        maxlength="24"
+        placeholder="List name…"
+        aria-label="New list name"
+      />
+      <button type="submit" class="list-pill is-active">Save</button>
+      <button id="btn-cancel-list" type="button" class="list-pill">✕</button>
+    </form>
   </nav>
 
   <main class="layout">
     <section class="panel main-panel" aria-live="polite">
       <!-- SETUP VIEW -->
       <div id="view-setup" class="view">
+        <!-- TOP ACTION BAR: START BUTTON RIGHT AT THE TOP -->
+        <div class="arena-top-bar">
+          <div class="arena-meta">
+            <span id="task-counter" class="counter-pill">0 / 8</span>
+            <button id="btn-clear" type="button" class="btn btn-ghost btn-sm hidden">Clear</button>
+          </div>
+          <button id="btn-start" type="button" class="btn btn-primary btn-start-top" disabled>
+            Start Ranking
+          </button>
+        </div>
+
         <form id="task-form" class="task-form" autocomplete="off">
           <input
             id="task-input"
             type="text"
             maxlength="80"
-            placeholder="Add a task (e.g. Ship landing page)"
+            placeholder="Add a task (min 2, max 8)…"
             aria-label="New task"
             required
           />
-          <button type="submit" class="btn btn-primary">Add</button>
+          <button id="btn-add-task" type="submit" class="btn btn-primary">Add</button>
           <button id="btn-toggle-bulk" type="button" class="btn btn-ghost" title="Paste multiple lines">Paste</button>
         </form>
 
@@ -78,7 +107,7 @@
           <textarea
             id="bulk-input"
             rows="4"
-            placeholder="Paste a list — one task per line (bullets & numbers auto-cleaned)..."
+            placeholder="Paste a list — one task per line (up to 8 total)…"
             aria-label="Paste multiple tasks"
           ></textarea>
           <div class="bulk-actions">
@@ -109,25 +138,14 @@
           />
         </div>
 
-        <p id="task-warning" class="warning hidden" role="status"></p>
-
         <ul id="task-list" class="task-list" aria-label="Task list"></ul>
 
         <div id="empty-state" class="empty-state">
-          Compare two tasks at a time. Add at least <strong>2 tasks</strong> to find your #1.
-        </div>
-
-        <div class="actions-bar">
-          <button id="btn-start" type="button" class="btn btn-primary btn-lg" disabled>
-            Start Ranking
-          </button>
-          <button id="btn-clear" type="button" class="btn btn-ghost hidden">
-            Clear
-          </button>
+          Add <strong>2 to 8 tasks</strong>, then hit <strong>Start Ranking</strong> above to battle them 1-on-1.
         </div>
       </div>
 
-      <!-- COMPARE VIEW -->
+      <!-- COMPARE VIEW (GAME-LIKE ARENA) -->
       <div id="view-compare" class="view hidden">
         <div class="compare-header">
           <div class="progress-meta">
@@ -139,20 +157,22 @@
           </div>
         </div>
 
-        <div id="round-badge" class="round-badge hidden"></div>
-        <p id="prompt-label" class="prompt-label">Which should you do first?</p>
+        <div class="stage-head">
+          <div id="round-badge" class="round-badge hidden"></div>
+          <p id="prompt-label" class="prompt-label">Which should you do first?</p>
+        </div>
 
-        <div class="matchup">
+        <div id="matchup-stage" class="matchup">
           <button id="card-left" type="button" class="choice-card">
             <span class="choice-text" id="text-left"></span>
-            <span class="choice-hint">Key 1 or ←</span>
+            <span class="choice-hint">Tap, Swipe ← or Key 1</span>
           </button>
 
           <div class="vs-badge" aria-hidden="true">VS</div>
 
           <button id="card-right" type="button" class="choice-card">
             <span class="choice-text" id="text-right"></span>
-            <span class="choice-hint">Key 2 or →</span>
+            <span class="choice-hint">Tap, Swipe → or Key 2</span>
           </button>
         </div>
 
@@ -194,13 +214,13 @@
       <div class="matrix-header">
         <div>
           <h2>Matchup Triangle</h2>
-          <p class="muted small">Diagonal = tasks &amp; wins · Cells = head-to-head winners</p>
+          <p class="muted small">Diagonal = tasks &amp; wins · Cells = winners</p>
         </div>
         <button id="btn-toggle-matrix" type="button" class="btn btn-ghost btn-sm" aria-expanded="true">
           Hide
         </button>
       </div>
-      <div id="matrix-body" class="triangle-scroll">
+      <div id="matrix-body" class="triangle-wrap">
         <div id="triangle-grid" class="triangle-grid" role="grid"></div>
       </div>
     </section>

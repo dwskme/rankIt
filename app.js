@@ -1,4 +1,12 @@
-import { pairKey, generatePairs, parseBulkTasks, computeResults, formatResultsText } from './rank.js';
+import {
+  MIN_TASKS,
+  MAX_TASKS,
+  pairKey,
+  generatePairs,
+  parseBulkTasks,
+  computeResults,
+  formatResultsText,
+} from './rank.js';
 
 const CONSENT_KEY = 'rankit_consent_v1';
 const STORAGE_KEY = 'rankit_workspace_v2';
@@ -27,6 +35,7 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   layout: document.querySelector('.layout'),
+  btnSound: $('btn-sound'),
   themeMenu: $('theme-menu'),
   themeLabel: $('theme-label'),
   themeOptions: $('theme-options'),
@@ -36,12 +45,17 @@ const els = {
   listsBar: $('lists-bar'),
   listsPills: $('lists-pills'),
   btnNewList: $('btn-new-list'),
+  newListForm: $('new-list-form'),
+  newListInput: $('new-list-input'),
+  btnCancelList: $('btn-cancel-list'),
   storageStatus: $('storage-status'),
   viewSetup: $('view-setup'),
   viewCompare: $('view-compare'),
   viewResults: $('view-results'),
+  taskCounter: $('task-counter'),
   taskForm: $('task-form'),
   taskInput: $('task-input'),
+  btnAddTask: $('btn-add-task'),
   btnToggleBulk: $('btn-toggle-bulk'),
   bulkBox: $('bulk-box'),
   bulkInput: $('bulk-input'),
@@ -49,7 +63,6 @@ const els = {
   btnBulkCancel: $('btn-bulk-cancel'),
   criteriaPills: $('criteria-pills'),
   customPromptInput: $('custom-prompt-input'),
-  taskWarning: $('task-warning'),
   taskList: $('task-list'),
   emptyState: $('empty-state'),
   btnStart: $('btn-start'),
@@ -60,13 +73,13 @@ const els = {
   progressTrack: document.querySelector('.progress-track'),
   roundBadge: $('round-badge'),
   promptLabel: $('prompt-label'),
+  matchupStage: $('matchup-stage'),
   cardLeft: $('card-left'),
   cardRight: $('card-right'),
   textLeft: $('text-left'),
   textRight: $('text-right'),
   btnUndo: $('btn-undo'),
   btnBackSetup: $('btn-back-setup'),
-  focusSpotlight: $('focus-spotlight'),
   spotlightTask: $('spotlight-task'),
   resultsSummary: $('results-summary'),
   resultsList: $('results-list'),
@@ -86,14 +99,14 @@ function createList(name = 'Today') {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name,
     tasks: [],
-    mode: 'setup',      // 'setup' | 'compare' | 'results'
-    rankMode: 'quick',  // 'quick' | 'dual' (Impact + Urgency)
+    mode: 'setup',
+    rankMode: 'quick',
     criterion: 'first',
     customPrompt: '',
-    votes: {},          // primary votes (or Impact in dual mode)
-    urgencyVotes: {},   // secondary votes (Urgency in dual mode)
-    history: [],        // [{ axis: 'primary'|'urgency', key: 'i-j' }]
-    done: [],           // array of completed task indices
+    votes: {},
+    urgencyVotes: {},
+    history: [],
+    done: [],
   };
 }
 
@@ -103,20 +116,22 @@ function defaultWorkspace() {
     activeId: first.id,
     lists: [first],
     showMatrix: true,
+    soundOn: true,
   };
 }
 
-// Privacy state: 'accepted' | 'declined' | null (not chosen yet)
 let consent = null;
 try {
-  const storedConsent = localStorage.getItem(CONSENT_KEY);
-  if (storedConsent === 'accepted') consent = 'accepted';
+  if (localStorage.getItem(CONSENT_KEY) === 'accepted') consent = 'accepted';
 } catch {
   consent = 'declined';
 }
 
 let workspace = loadWorkspace();
 let toastTimer = null;
+let audioCtx = null;
+let isAnimatingPick = false;
+let lastWonKey = null;
 
 function loadWorkspace() {
   if (consent !== 'accepted') return defaultWorkspace();
@@ -142,6 +157,41 @@ function saveWorkspace() {
 
 function activeList() {
   return workspace.lists.find((l) => l.id === workspace.activeId) || workspace.lists[0];
+}
+
+function playTone(type) {
+  if (!workspace.soundOn) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'finish') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.08);
+      osc.frequency.setValueAtTime(783.99, now + 0.16);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(type === 'undo' ? 320 : 480, now);
+      osc.frequency.exponentialRampToValueAtTime(type === 'undo' ? 240 : 620, now + 0.07);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+  } catch {
+    // ignore audio restrictions
+  }
 }
 
 function initTheme() {
@@ -176,6 +226,7 @@ function resetVotes(list) {
   list.urgencyVotes = {};
   list.history = [];
   list.done = [];
+  lastWonKey = null;
 }
 
 function getNextMatch(list) {
@@ -199,10 +250,19 @@ function totalMatchupsFor(list) {
 
 function render() {
   const list = activeList();
+  // Enforce MAX_TASKS bound cleanly even on older saved states
+  if (list.tasks.length > MAX_TASKS) {
+    list.tasks = list.tasks.slice(0, MAX_TASKS);
+    resetVotes(list);
+  }
+
   const count = list.tasks.length;
   const totalPairs = totalMatchupsFor(list);
 
-  if (count < 2 && list.mode !== 'setup') list.mode = 'setup';
+  if (count < MIN_TASKS && list.mode !== 'setup') list.mode = 'setup';
+
+  els.btnSound.textContent = workspace.soundOn ? '🔊' : '🔇';
+  els.btnSound.setAttribute('aria-pressed', String(workspace.soundOn));
 
   renderPrivacyAndLists(list);
 
@@ -275,6 +335,13 @@ function renderPrivacyAndLists(current) {
 }
 
 function renderSetup(list, count, totalPairs) {
+  const atMax = count >= MAX_TASKS;
+  els.taskCounter.textContent = `${count} / ${MAX_TASKS}`;
+  els.taskInput.disabled = atMax;
+  els.btnAddTask.disabled = atMax;
+  els.btnToggleBulk.disabled = atMax;
+  els.taskInput.placeholder = atMax ? `Max ${MAX_TASKS} tasks reached` : `Add a task (min ${MIN_TASKS}, max ${MAX_TASKS})…`;
+
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.mode === list.rankMode);
   });
@@ -316,24 +383,18 @@ function renderSetup(list, count, totalPairs) {
     els.taskList.appendChild(li);
   });
 
-  els.emptyState.classList.toggle('hidden', count >= 2);
+  els.emptyState.classList.toggle('hidden', count >= MIN_TASKS);
   els.btnClear.classList.toggle('hidden', count === 0);
-  els.btnStart.disabled = count < 2;
+  els.btnStart.disabled = count < MIN_TASKS;
   els.btnStart.textContent =
-    count >= 2 ? `Start Ranking (${totalPairs} ${totalPairs === 1 ? 'matchup' : 'matchups'})` : 'Start Ranking';
-
-  if (count > 10) {
-    els.taskWarning.textContent = `${count} tasks = ${totalPairs} matchups. You can rank them all, or trim to ≤10 for a faster session.`;
-    els.taskWarning.classList.remove('hidden');
-  } else {
-    els.taskWarning.classList.add('hidden');
-  }
+    count >= MIN_TASKS ? `Start Ranking (${totalPairs})` : 'Start Ranking';
 }
 
 function renderCompare(list, totalPairs) {
   const next = getNextMatch(list);
   if (!next) {
     list.mode = 'results';
+    playTone('finish');
     render();
     return;
   }
@@ -358,9 +419,15 @@ function renderCompare(list, totalPairs) {
   }
 
   const [i, j] = next.pair;
+  els.cardLeft.classList.remove('is-picked', 'is-lost');
+  els.cardRight.classList.remove('is-picked', 'is-lost');
   els.textLeft.textContent = list.tasks[i];
   els.textRight.textContent = list.tasks[j];
   els.btnUndo.disabled = list.history.length === 0;
+
+  els.matchupStage.classList.remove('is-entering');
+  void els.matchupStage.offsetWidth;
+  els.matchupStage.classList.add('is-entering');
 }
 
 function renderResults(list, totalPairs) {
@@ -387,6 +454,7 @@ function renderResults(list, totalPairs) {
       if (check.checked) doneSet.add(item.index);
       else doneSet.delete(item.index);
       list.done = [...doneSet];
+      playTone('pick');
       render();
     });
 
@@ -418,7 +486,7 @@ function renderResults(list, totalPairs) {
 }
 
 function renderTriangle(list, count) {
-  const visible = count >= 2;
+  const visible = count >= MIN_TASKS;
   els.matrixSection.classList.toggle('hidden', !visible);
   els.layout.classList.toggle('has-matrix', visible);
   if (!visible) return;
@@ -441,7 +509,7 @@ function renderTriangle(list, count) {
   countMap(list.votes);
   if (list.rankMode === 'dual') countMap(list.urgencyVotes);
 
-  els.triangleGrid.style.gridTemplateColumns = `repeat(${count}, minmax(78px, 1fr))`;
+  els.triangleGrid.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
   const frag = document.createDocumentFragment();
 
   for (let r = 0; r < count; r++) {
@@ -478,6 +546,7 @@ function renderTriangle(list, count) {
           cell.append(vs);
         } else if (winner !== undefined) {
           cell.classList.add('tri-voted');
+          if (key === lastWonKey) cell.classList.add('tri-just-won');
           const name = document.createElement('span');
           name.className = 'tri-winner-name';
           name.textContent = list.tasks[winner];
@@ -498,25 +567,42 @@ function renderTriangle(list, count) {
 }
 
 function vote(side) {
+  if (isAnimatingPick) return;
   const list = activeList();
   const next = getNextMatch(list);
   if (!next) return;
-  const [i, j] = next.pair;
-  const key = pairKey(i, j);
-  const winner = side === 'left' ? i : j;
-  if (next.axis === 'urgency') list.urgencyVotes[key] = winner;
-  else list.votes[key] = winner;
-  list.history.push({ axis: next.axis, key });
-  render();
+
+  isAnimatingPick = true;
+  playTone('pick');
+
+  const picked = side === 'left' ? els.cardLeft : els.cardRight;
+  const other = side === 'left' ? els.cardRight : els.cardLeft;
+  picked.classList.add('is-picked');
+  other.classList.add('is-lost');
+
+  setTimeout(() => {
+    const [i, j] = next.pair;
+    const key = pairKey(i, j);
+    const winner = side === 'left' ? i : j;
+    if (next.axis === 'urgency') list.urgencyVotes[key] = winner;
+    else list.votes[key] = winner;
+    list.history.push({ axis: next.axis, key });
+    lastWonKey = key;
+    isAnimatingPick = false;
+    render();
+  }, 150);
 }
 
 function undo() {
+  if (isAnimatingPick) return;
   const list = activeList();
   const last = list.history.pop();
   if (!last) return;
   if (last.axis === 'urgency') delete list.urgencyVotes[last.key];
   else delete list.votes[last.key];
+  lastWonKey = null;
   list.mode = 'compare';
+  playTone('undo');
   render();
 }
 
@@ -534,6 +620,12 @@ async function copyResults(format) {
 }
 
 // Event wiring
+els.btnSound.addEventListener('click', () => {
+  workspace.soundOn = !workspace.soundOn;
+  if (workspace.soundOn) playTone('pick');
+  render();
+});
+
 els.themeOptions.addEventListener('click', (e) => {
   const btn = e.target.closest('.theme-opt');
   if (!btn) return;
@@ -561,23 +653,44 @@ els.btnPrivacyDecline.addEventListener('click', () => {
   render();
 });
 
+// Inline new list creator (zero browser prompt popups)
 els.btnNewList.addEventListener('click', () => {
-  const name = prompt('New list name (e.g. Work, Weekend):');
-  if (!name || !name.trim()) return;
-  const created = createList(name.trim().slice(0, 24));
+  els.btnNewList.classList.add('hidden');
+  els.newListForm.classList.remove('hidden');
+  els.newListInput.value = '';
+  els.newListInput.focus();
+});
+
+els.btnCancelList.addEventListener('click', () => {
+  els.newListForm.classList.add('hidden');
+  els.btnNewList.classList.remove('hidden');
+});
+
+els.newListForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = els.newListInput.value.trim().slice(0, 24);
+  if (!name) return;
+  const created = createList(name);
   workspace.lists.push(created);
   workspace.activeId = created.id;
+  els.newListForm.classList.add('hidden');
+  els.btnNewList.classList.remove('hidden');
   render();
 });
 
 els.taskForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  const list = activeList();
+  if (list.tasks.length >= MAX_TASKS) {
+    showToast(`Max ${MAX_TASKS} tasks per ranking`);
+    return;
+  }
   const value = els.taskInput.value.trim();
   if (!value) return;
-  const list = activeList();
   list.tasks.push(value);
   els.taskInput.value = '';
   resetVotes(list);
+  playTone('pick');
   render();
   els.taskInput.focus();
 });
@@ -593,14 +706,24 @@ els.btnBulkCancel.addEventListener('click', () => {
 });
 
 els.btnBulkAdd.addEventListener('click', () => {
+  const list = activeList();
+  const room = MAX_TASKS - list.tasks.length;
+  if (room <= 0) {
+    showToast(`Already at max ${MAX_TASKS} tasks`);
+    return;
+  }
   const parsed = parseBulkTasks(els.bulkInput.value);
   if (!parsed.length) return;
-  const list = activeList();
-  list.tasks.push(...parsed);
+  const toAdd = parsed.slice(0, room);
+  list.tasks.push(...toAdd);
   resetVotes(list);
   els.bulkInput.value = '';
   els.bulkBox.classList.add('hidden');
-  showToast(`Added ${parsed.length} ${parsed.length === 1 ? 'task' : 'tasks'}`);
+  showToast(
+    parsed.length > room
+      ? `Added ${toAdd.length} tasks (capped at max ${MAX_TASKS})`
+      : `Added ${toAdd.length} ${toAdd.length === 1 ? 'task' : 'tasks'}`
+  );
   render();
 });
 
@@ -630,7 +753,7 @@ els.customPromptInput.addEventListener('input', (e) => {
 
 els.btnStart.addEventListener('click', () => {
   const list = activeList();
-  if (list.tasks.length < 2) return;
+  if (list.tasks.length < MIN_TASKS) return;
   list.mode = getNextMatch(list) ? 'compare' : 'results';
   render();
 });
@@ -646,6 +769,21 @@ els.btnClear.addEventListener('click', () => {
 els.cardLeft.addEventListener('click', () => vote('left'));
 els.cardRight.addEventListener('click', () => vote('right'));
 els.btnUndo.addEventListener('click', undo);
+
+// Mobile touch swipe left/right on the matchup arena
+let touchStartX = null;
+els.matchupStage.addEventListener('touchstart', (e) => {
+  touchStartX = e.changedTouches[0]?.clientX ?? null;
+}, { passive: true });
+
+els.matchupStage.addEventListener('touchend', (e) => {
+  if (touchStartX === null) return;
+  const dx = (e.changedTouches[0]?.clientX ?? touchStartX) - touchStartX;
+  touchStartX = null;
+  if (Math.abs(dx) >= 45) {
+    vote(dx < 0 ? 'left' : 'right');
+  }
+}, { passive: true });
 
 els.btnBackSetup.addEventListener('click', () => {
   activeList().mode = 'setup';

@@ -1204,3 +1204,165 @@ body {
   cursor: pointer;
   padding: 0 4px;
 }
+
+/* ==========================================================================
+   Top Command Bar, Inline List Input, Top Start Bar, Viewport Bounds & Juice
+   ========================================================================== */
+
+html, body {
+  overflow-x: hidden;
+}
+
+body {
+  min-width: 320px;
+}
+
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-btn {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--text);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-btn);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.sound-btn[aria-pressed="false"] {
+  opacity: 0.55;
+}
+
+.new-list-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.new-list-form input {
+  width: 130px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--border-w) solid var(--border);
+  border-radius: 999px;
+}
+
+.arena-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.arena-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.counter-pill {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: var(--border-w) solid var(--border);
+}
+
+.btn-start-top {
+  min-height: 44px;
+  padding: 0 20px;
+}
+
+.stage-head {
+  text-align: center;
+  margin: 14px 0 12px;
+}
+
+.stage-head .prompt-label {
+  margin: 8px 0 0;
+}
+
+/* Fluid right-triangle containment so 2..8 tasks stay inside the window */
+.triangle-wrap {
+  margin-top: 14px;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.triangle-grid {
+  display: grid;
+  width: 100%;
+  gap: clamp(3px, 0.7vw, 6px);
+}
+
+.tri-cell {
+  min-width: 0;
+  min-height: clamp(46px, 6.5vw, 66px);
+  padding: 4px 3px;
+}
+
+.tri-diag-label,
+.tri-winner-name {
+  max-width: 100%;
+  font-size: clamp(0.62rem, 1.1vw, 0.75rem);
+}
+
+.tri-diag-wins {
+  font-size: clamp(0.6rem, 1vw, 0.7rem);
+}
+
+/* Game-like tactile animations */
+@keyframes cardPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cellPop {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.choice-card.is-picked {
+  background: var(--win-bg);
+  color: var(--win-text);
+  border-color: var(--accent);
+  animation: cardPop 0.22s ease;
+}
+
+.choice-card.is-lost {
+  opacity: 0.35;
+  transform: scale(0.96);
+}
+
+.matchup.is-entering .choice-card {
+  animation: cardIn 0.18s ease;
+}
+
+.tri-cell.tri-just-won {
+  animation: cellPop 0.28s ease;
+}
