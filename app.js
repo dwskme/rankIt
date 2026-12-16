@@ -150,6 +150,7 @@ let toastTimer = null;
 let audioCtx = null;
 let isAnimatingPick = false;
 let lastWonKey = null;
+let prevTaskCount = 0;
 
 function loadWorkspace() {
   if (consent !== 'accepted') return defaultWorkspace();
@@ -477,16 +478,15 @@ function renderResults(list, totalPairs) {
 }
 
 function renderTriangle(list, count) {
-  const visible = count >= MIN_TASKS;
-  els.matrixSection.classList.toggle('hidden', !visible);
-  els.layout.classList.toggle('has-matrix', visible);
-  if (!visible) return;
-
   els.matrixBody.classList.toggle('hidden', !workspace.showMatrix);
   els.btnToggleMatrix.textContent = workspace.showMatrix ? 'Hide' : 'Show';
   els.btnToggleMatrix.setAttribute('aria-expanded', String(workspace.showMatrix));
   if (!workspace.showMatrix) return;
 
+  const addedTask = count > prevTaskCount;
+  prevTaskCount = count;
+
+  const displayCount = Math.max(count, 3);
   const nextPair = list.mode === 'compare' ? getNextPair(list) : null;
   const wins = list.tasks.map(() => 0);
 
@@ -495,18 +495,30 @@ function renderTriangle(list, count) {
     if (winner === a || winner === b) wins[winner] += 1;
   }
 
-  els.triangleGrid.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
+  els.triangleGrid.style.gridTemplateColumns = `repeat(${displayCount}, minmax(0, 1fr))`;
   const frag = document.createDocumentFragment();
 
-  for (let r = 0; r < count; r++) {
+  for (let r = 0; r < displayCount; r++) {
     for (let c = 0; c <= r; c++) {
       const cell = document.createElement('div');
       cell.style.gridRow = String(r + 1);
       cell.style.gridColumn = String(c + 1);
 
+      if (r >= count) {
+        // Empty Tetris placeholder block
+        cell.className = 'tri-cell tri-ghost';
+        frag.appendChild(cell);
+        continue;
+      }
+
+      const isNewRow = addedTask && r === count - 1;
+      if (isNewRow) {
+        cell.style.animationDelay = `${c * 35}ms`;
+      }
+
       if (r === c) {
         const col = taskColor(r);
-        cell.className = 'tri-cell tri-diag has-color';
+        cell.className = `tri-cell tri-diag has-color${isNewRow ? ' tri-drop' : ''}`;
         cell.style.setProperty('--task-bg', col.bg);
         cell.style.setProperty('--task-fg', col.fg);
         cell.title = `${list.tasks[r]} — ${wins[r]} ${wins[r] === 1 ? 'win' : 'wins'}`;
@@ -525,7 +537,7 @@ function renderTriangle(list, count) {
         const winner = list.votes[key];
         const isActive = nextPair && nextPair[0] === c && nextPair[1] === r;
 
-        cell.className = 'tri-cell tri-match';
+        cell.className = `tri-cell tri-match${isNewRow ? ' tri-drop' : ''}`;
         cell.title = `${list.tasks[c]} vs ${list.tasks[r]}`;
 
         if (isActive) {

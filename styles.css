@@ -1656,3 +1656,38 @@ a,
   border-left: 4px solid var(--task-bg);
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Stable 2-Column Desktop Layout & Tetris Drop-In Placeholder Triangle
+   ========================================================================== */
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+}
+
+@keyframes tetrisDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tri-cell.tri-drop {
+  animation: tetrisDrop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tri-cell.tri-ghost {
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.32;
+}
