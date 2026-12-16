@@ -1556,3 +1556,17 @@ body {
     padding: 3px 2px;
   }
 }
+
+/* ==========================================================================
+   iOS / Mobile Instant Tap Responsiveness
+   ========================================================================== */
+
+button,
+input,
+summary,
+a,
+.list-pill,
+.choice-card {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

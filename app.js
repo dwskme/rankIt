@@ -161,37 +161,41 @@ function activeList() {
 
 function playTone(type) {
   if (!workspace.soundOn) return;
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!audioCtx) audioCtx = new Ctx();
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+  // Defer audio work off the tap critical path so iOS buttons respond with 0ms delay
+  requestAnimationFrame(() => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
 
-    if (type === 'finish') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.setValueAtTime(659.25, now + 0.08);
-      osc.frequency.setValueAtTime(783.99, now + 0.16);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-      osc.start(now);
-      osc.stop(now + 0.32);
-    } else {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(type === 'undo' ? 320 : 480, now);
-      osc.frequency.exponentialRampToValueAtTime(type === 'undo' ? 240 : 620, now + 0.07);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.start(now);
-      osc.stop(now + 0.08);
+      if (type === 'finish') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(783.99, now + 0.16);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(type === 'undo' ? 320 : 480, now);
+        osc.frequency.exponentialRampToValueAtTime(type === 'undo' ? 240 : 620, now + 0.07);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+    } catch {
+      // ignore audio restrictions
     }
-  } catch {
-    // ignore audio restrictions
-  }
+  });
 }
 
 function initTheme() {
@@ -590,7 +594,7 @@ function vote(side) {
     lastWonKey = key;
     isAnimatingPick = false;
     render();
-  }, 150);
+  }, 95);
 }
 
 function undo() {
