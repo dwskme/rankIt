@@ -24,7 +24,7 @@
 
     <div class="topbar-controls">
       <button id="btn-sound" type="button" class="sound-btn" aria-label="Toggle sound effects" aria-pressed="true" title="Sound effects">
-        🔊
+        <span class="sound-icon" aria-hidden="true">🔊</span>
       </button>
 
       <details id="theme-menu" class="theme-menu">
@@ -46,17 +46,6 @@
       </details>
     </div>
   </header>
-
-  <!-- PRIVACY CONSENT BAR -->
-  <div id="privacy-bar" class="privacy-bar hidden" role="region" aria-label="Local storage preference">
-    <p class="privacy-text">
-      <strong>Save lists on this device?</strong> 100% local in your browser — nothing leaves your device.
-    </p>
-    <div class="privacy-actions">
-      <button id="btn-privacy-accept" type="button" class="btn btn-primary btn-sm">Save locally</button>
-      <button id="btn-privacy-decline" type="button" class="btn btn-ghost btn-sm">Session only</button>
-    </div>
-  </div>
 
   <!-- SAVED LISTS BAR (inline creation, zero alert popups) -->
   <nav id="lists-bar" class="lists-bar hidden" aria-label="Saved lists">
@@ -225,6 +214,17 @@
       </div>
     </section>
   </main>
+
+  <!-- PRIVACY / STORAGE CHOICE (below workspace so it never pushes the app down) -->
+  <section id="privacy-bar" class="privacy-bar hidden" role="region" aria-label="Local storage preference">
+    <p class="privacy-text">
+      <strong>Save your lists locally?</strong> Stays 100% in your browser — or use session-only mode.
+    </p>
+    <div class="privacy-actions">
+      <button id="btn-privacy-accept" type="button" class="btn btn-primary btn-sm">Save locally</button>
+      <button id="btn-privacy-decline" type="button" class="btn btn-ghost btn-sm">Session only</button>
+    </div>
+  </section>
 
   <footer class="footer-note">
     <span id="storage-status"></span>
