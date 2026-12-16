@@ -1,13 +1,147 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vite + React + TS</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="RankIt — Prioritize your tasks scientifically by comparing them head-to-head with a live matrix." />
+  <meta name="theme-color" content="#faf9f6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>RankIt — Pairwise Task Prioritizer</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>RankIt</h1>
+        <p class="subtitle">Compare 1-on-1. Focus on what matters.</p>
+      </div>
+    </div>
+    <label class="theme-picker" aria-label="Choose theme">
+      <select id="theme-select">
+        <option value="light">Minimal Light</option>
+        <option value="dark">Minimal Dark</option>
+        <option value="playful">Playful VS</option>
+        <option value="swiss">Swiss Editorial</option>
+      </select>
+    </label>
+  </header>
+
+  <main class="layout">
+    <section class="panel main-panel" aria-live="polite">
+      <!-- SETUP VIEW -->
+      <div id="view-setup" class="view">
+        <form id="task-form" class="task-form" autocomplete="off">
+          <input
+            id="task-input"
+            type="text"
+            maxlength="80"
+            placeholder="Add a task (e.g. Ship landing page)"
+            aria-label="New task"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Add</button>
+        </form>
+
+        <p id="task-warning" class="warning hidden" role="status"></p>
+
+        <ul id="task-list" class="task-list" aria-label="Task list"></ul>
+
+        <div id="empty-state" class="empty-state">
+          Add at least <strong>2 tasks</strong> to start ranking them head-to-head.
+        </div>
+
+        <div class="actions-bar">
+          <button id="btn-start" type="button" class="btn btn-primary btn-lg" disabled>
+            Start Ranking
+          </button>
+          <button id="btn-clear" type="button" class="btn btn-ghost hidden">
+            Clear all
+          </button>
+        </div>
+      </div>
+
+      <!-- COMPARE VIEW -->
+      <div id="view-compare" class="view hidden">
+        <div class="compare-header">
+          <div class="progress-meta">
+            <span id="progress-label">Matchup 1 of 1</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <p class="prompt-label">Which task is more important?</p>
+
+        <div class="matchup">
+          <button id="card-left" type="button" class="choice-card">
+            <span class="choice-tag" id="tag-left">T1</span>
+            <span class="choice-text" id="text-left"></span>
+            <span class="choice-hint">Key 1 or ←</span>
+          </button>
+
+          <div class="vs-badge" aria-hidden="true">VS</div>
+
+          <button id="card-right" type="button" class="choice-card">
+            <span class="choice-tag" id="tag-right">T2</span>
+            <span class="choice-text" id="text-right"></span>
+            <span class="choice-hint">Key 2 or →</span>
+          </button>
+        </div>
+
+        <div class="actions-bar">
+          <button id="btn-undo" type="button" class="btn btn-ghost" disabled>
+            ← Undo
+          </button>
+          <button id="btn-back-setup" type="button" class="btn btn-ghost">
+            Edit tasks
+          </button>
+        </div>
+      </div>
+
+      <!-- RESULTS VIEW -->
+      <div id="view-results" class="view hidden">
+        <div class="results-header">
+          <h2>Priority Order</h2>
+          <span id="results-summary" class="muted"></span>
+        </div>
+
+        <ol id="results-list" class="results-list"></ol>
+
+        <div class="actions-bar results-actions">
+          <button id="btn-copy-plain" type="button" class="btn btn-primary">Copy Text</button>
+          <button id="btn-copy-md" type="button" class="btn btn-secondary">Copy Markdown</button>
+          <button id="btn-recompare" type="button" class="btn btn-ghost">Rank Again</button>
+          <button id="btn-edit-after" type="button" class="btn btn-ghost">Edit Tasks</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE MATRIX PANEL -->
+    <section id="matrix-section" class="panel matrix-panel hidden" aria-label="Live prioritization matrix">
+      <div class="matrix-header">
+        <div>
+          <h2>Live Matrix</h2>
+          <p class="muted small">Row beats column (✓) · updates in real time</p>
+        </div>
+        <button id="btn-toggle-matrix" type="button" class="btn btn-ghost btn-sm" aria-expanded="true">
+          Hide
+        </button>
+      </div>
+      <div id="matrix-body" class="matrix-scroll">
+        <table id="matrix-table" class="matrix-table"></table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
 </html>
