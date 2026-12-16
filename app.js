@@ -57,6 +57,7 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   layout: document.querySelector('.layout'),
+  btnReset: $('btn-reset'),
   btnSound: $('btn-sound'),
   themeMenu: $('theme-menu'),
   themeLabel: $('theme-label'),
@@ -83,8 +84,6 @@ const els = {
   bulkInput: $('bulk-input'),
   btnBulkAdd: $('btn-bulk-add'),
   btnBulkCancel: $('btn-bulk-cancel'),
-  criteriaPills: $('criteria-pills'),
-  customPromptInput: $('custom-prompt-input'),
   taskList: $('task-list'),
   emptyState: $('empty-state'),
   btnStart: $('btn-start'),
@@ -356,15 +355,7 @@ function renderSetup(list, count, totalPairs) {
   els.taskInput.disabled = atMax;
   els.btnAddTask.disabled = atMax;
   els.btnToggleBulk.disabled = atMax;
-  els.taskInput.placeholder = atMax ? `Max ${MAX_TASKS} tasks reached` : `Add a task (min ${MIN_TASKS}, max ${MAX_TASKS})…`;
-
-  els.criteriaPills.querySelectorAll('.pill').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.crit === list.criterion);
-  });
-  els.customPromptInput.classList.toggle('hidden', list.criterion !== 'custom');
-  if (els.customPromptInput.value !== list.customPrompt) {
-    els.customPromptInput.value = list.customPrompt;
-  }
+  els.taskInput.placeholder = atMax ? `Max ${MAX_TASKS} tasks reached` : `Add a short task (max 40 chars)…`;
 
   els.taskList.innerHTML = '';
   list.tasks.forEach((task, i) => {
@@ -420,10 +411,7 @@ function renderCompare(list, totalPairs) {
   els.progressFill.style.width = `${pct}%`;
   els.progressTrack.setAttribute('aria-valuenow', String(pct));
 
-  els.promptLabel.textContent =
-    list.criterion === 'custom' && list.customPrompt.trim()
-      ? list.customPrompt.trim()
-      : CRITERIA_PROMPTS[list.criterion] || CRITERIA_PROMPTS.first;
+  els.promptLabel.textContent = 'Which should you do first?';
 
   const [i, j] = next;
   els.cardLeft.classList.remove('is-picked', 'is-lost');
@@ -620,6 +608,15 @@ async function copyResults(format) {
 }
 
 // Event wiring
+els.btnReset.addEventListener('click', () => {
+  const list = activeList();
+  list.tasks = [];
+  resetVotes(list);
+  list.mode = 'setup';
+  showToast('Reset!');
+  render();
+});
+
 els.btnSound.addEventListener('click', () => {
   workspace.soundOn = !workspace.soundOn;
   if (workspace.soundOn) playTone('pick');
@@ -725,20 +722,6 @@ els.btnBulkAdd.addEventListener('click', () => {
       : `Added ${toAdd.length} ${toAdd.length === 1 ? 'task' : 'tasks'}`
   );
   render();
-});
-
-els.criteriaPills.addEventListener('click', (e) => {
-  const pill = e.target.closest('.pill');
-  if (!pill) return;
-  const list = activeList();
-  list.criterion = pill.dataset.crit;
-  render();
-  if (list.criterion === 'custom') els.customPromptInput.focus();
-});
-
-els.customPromptInput.addEventListener('input', (e) => {
-  activeList().customPrompt = e.target.value;
-  saveWorkspace();
 });
 
 els.btnStart.addEventListener('click', () => {

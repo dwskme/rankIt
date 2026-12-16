@@ -1623,3 +1623,36 @@ a,
 .tri-cell.has-color .tri-diag-wins {
   opacity: 0.92;
 }
+
+/* ==========================================================================
+   Distinct Diagonal Title vs Voted Matchup Cells + Topbar Reset
+   ========================================================================== */
+
+.reset-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 520px) {
+  .reset-btn {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 0.8rem;
+  }
+}
+
+/* Diagonal title blocks stay solid & bold */
+.tri-diag.has-color {
+  background: var(--task-bg);
+  color: var(--task-fg);
+  box-shadow: var(--shadow-btn);
+}
+
+/* Voted matchup cells use a soft tint + colored accent stripe so they look clearly different from title blocks */
+.tri-match.tri-voted.has-color {
+  background: color-mix(in srgb, var(--task-bg) 20%, var(--surface));
+  color: var(--text);
+  border-left: 4px solid var(--task-bg);
+  font-weight: 700;
+}

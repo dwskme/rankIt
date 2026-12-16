@@ -23,6 +23,9 @@
     </div>
 
     <div class="topbar-controls">
+      <button id="btn-reset" type="button" class="btn btn-ghost btn-sm reset-btn" title="Reset current list">
+        Reset
+      </button>
       <button id="btn-sound" type="button" class="sound-btn" aria-label="Toggle sound effects" aria-pressed="true" title="Sound effects">
         <span class="sound-icon" aria-hidden="true">🔊</span>
       </button>
@@ -103,24 +106,6 @@
             <button id="btn-bulk-add" type="button" class="btn btn-primary btn-sm">Add lines</button>
             <button id="btn-bulk-cancel" type="button" class="btn btn-ghost btn-sm">Cancel</button>
           </div>
-        </div>
-
-        <div class="criteria-panel">
-          <div id="criteria-pills" class="criteria-pills" role="group" aria-label="Compare by">
-            <button type="button" class="pill is-active" data-crit="first">Do first</button>
-            <button type="button" class="pill" data-crit="impact">Highest impact</button>
-            <button type="button" class="pill" data-crit="urgent">Most urgent</button>
-            <button type="button" class="pill" data-crit="quickwin">Quickest win</button>
-            <button type="button" class="pill" data-crit="custom">Custom…</button>
-          </div>
-          <input
-            id="custom-prompt-input"
-            type="text"
-            maxlength="80"
-            class="custom-prompt hidden"
-            placeholder="e.g. Which excites me most?"
-            aria-label="Custom comparison question"
-          />
         </div>
 
         <ul id="task-list" class="task-list" aria-label="Task list"></ul>
