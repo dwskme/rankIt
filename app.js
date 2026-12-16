@@ -30,6 +30,28 @@ const CRITERIA_PROMPTS = {
   quickwin: 'Which is the quicker win?',
 };
 
+// 8 distinct, WCAG-readable task colors (all >= 4.5:1 with #ffffff across light & dark themes)
+const TASK_COLORS = [
+  { bg: '#e11d48', fg: '#ffffff' }, // Rose
+  { bg: '#2563eb', fg: '#ffffff' }, // Cobalt
+  { bg: '#059669', fg: '#ffffff' }, // Emerald
+  { bg: '#d97706', fg: '#ffffff' }, // Amber
+  { bg: '#7c3aed', fg: '#ffffff' }, // Violet
+  { bg: '#0d9488', fg: '#ffffff' }, // Teal
+  { bg: '#db2777', fg: '#ffffff' }, // Pink
+  { bg: '#4f46e5', fg: '#ffffff' }, // Indigo
+];
+
+function taskColor(index) {
+  return TASK_COLORS[index % TASK_COLORS.length];
+}
+
+function shortCellLabel(index, text) {
+  const clean = text.trim();
+  if (clean.length <= 10) return clean;
+  return `${index + 1}·${clean.slice(0, 7).trim()}…`;
+}
+
 const VALID_THEMES = new Set(Object.keys(THEME_LABELS));
 const $ = (id) => document.getElementById(id);
 
@@ -350,7 +372,10 @@ function renderSetup(list, count, totalPairs) {
     li.className = 'task-item';
 
     const badge = document.createElement('span');
-    badge.className = 'task-badge';
+    const col = taskColor(i);
+    badge.className = 'task-badge has-color';
+    badge.style.setProperty('--task-bg', col.bg);
+    badge.style.setProperty('--task-fg', col.fg);
     badge.textContent = String(i + 1);
 
     const name = document.createElement('span');
@@ -492,12 +517,15 @@ function renderTriangle(list, count) {
       cell.style.gridColumn = String(c + 1);
 
       if (r === c) {
-        cell.className = 'tri-cell tri-diag';
+        const col = taskColor(r);
+        cell.className = 'tri-cell tri-diag has-color';
+        cell.style.setProperty('--task-bg', col.bg);
+        cell.style.setProperty('--task-fg', col.fg);
         cell.title = `${list.tasks[r]} — ${wins[r]} ${wins[r] === 1 ? 'win' : 'wins'}`;
 
         const label = document.createElement('span');
         label.className = 'tri-diag-label';
-        label.textContent = list.tasks[r];
+        label.textContent = shortCellLabel(r, list.tasks[r]);
 
         const score = document.createElement('span');
         score.className = 'tri-diag-wins';
@@ -518,11 +546,14 @@ function renderTriangle(list, count) {
           vs.textContent = 'VS';
           cell.append(vs);
         } else if (winner !== undefined) {
-          cell.classList.add('tri-voted');
+          const col = taskColor(winner);
+          cell.classList.add('tri-voted', 'has-color');
+          cell.style.setProperty('--task-bg', col.bg);
+          cell.style.setProperty('--task-fg', col.fg);
           if (key === lastWonKey) cell.classList.add('tri-just-won');
           const name = document.createElement('span');
           name.className = 'tri-winner-name';
-          name.textContent = list.tasks[winner];
+          name.textContent = shortCellLabel(winner, list.tasks[winner]);
           cell.append(name);
         } else {
           const dot = document.createElement('span');

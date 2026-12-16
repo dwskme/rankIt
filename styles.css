@@ -1570,3 +1570,56 @@ a,
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* ==========================================================================
+   Compact Items, Flexible Cards & High-Contrast Per-Task Triangle Colors
+   ========================================================================== */
+
+.task-item {
+  padding: 7px 10px;
+  gap: 8px;
+}
+
+.task-name {
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+
+.icon-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 0.95rem;
+}
+
+.choice-card {
+  min-height: 82px;
+  padding: 14px 16px;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .choice-card {
+    min-height: 68px;
+    padding: 12px 14px;
+    gap: 6px;
+  }
+}
+
+/* Ensure active VS cell text is always high contrast on every theme */
+[data-theme="bauhaus"] .tri-match.tri-active,
+[data-theme="arcade"] .tri-match.tri-active,
+[data-theme="cyberpunk"] .tri-match.tri-active {
+  color: #ffffff;
+}
+
+/* Colored task badges, diagonal blocks & winning matchup cells */
+.task-badge.has-color,
+.tri-cell.has-color {
+  background: var(--task-bg);
+  color: var(--task-fg);
+  border-color: var(--border);
+}
+
+.tri-cell.has-color .tri-diag-wins {
+  opacity: 0.92;
+}

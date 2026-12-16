@@ -24,7 +24,7 @@ export function generatePairs(count) {
  * Parse a multi-line brain-dump into clean task strings.
  * Strips leading bullets (-, *, •) and numbered list prefixes (1., 2)).
  */
-export function parseBulkTasks(raw, maxLen = 80) {
+export function parseBulkTasks(raw, maxLen = 40) {
   if (!raw || typeof raw !== 'string') return [];
   return raw
     .split(/\r?\n/)
